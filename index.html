@@ -64,7 +64,7 @@
                         <i class="fa-solid fa-wine-bottle"></i>
                     </div>
                     <div>
-                        <h1 class="font-extrabold text-base md:text-lg tracking-tight leading-tight">台酒訪銷員助手</h1>
+                        <h1 class="font-extrabold text-base md:text-lg tracking-tight leading-tight">台酒訪銷助手</h1>
                         <p class="text-[11px] text-emerald-200 font-medium hidden sm:block">TTL Sales Go · 雲端同步版</p>
                     </div>
                 </div>
@@ -411,7 +411,9 @@
                                 <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200"
                                       x-text="'可換：' + getProductThreshold(prod) + '天'"></span>
                             </div>
-                            <h3 class="font-extrabold text-slate-800 text-base mb-3" x-text="prod.name"></h3>
+                            <h3 class="font-extrabold text-slate-800 text-base mb-1" x-text="prod.name"></h3>
+                            <p x-show="prod.spec" class="text-xs text-slate-500 font-medium mb-2.5"><i class="fa-solid fa-ruler-combined mr-1 text-emerald-600"></i>規格：<span x-text="prod.spec"></span></p>
+                            <div x-show="!prod.spec" class="mb-2.5"></div>
 
                             <div class="grid grid-cols-2 gap-2.5 bg-slate-50 rounded-xl p-3 border border-slate-100">
                                 <div>
@@ -729,22 +731,28 @@
                     <input type="text" x-model="prodForm.name" required placeholder="例如：台灣啤酒金牌 330ml"
                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
                 </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">規格</label>
+                    <input type="text" x-model="prodForm.spec" placeholder="例如：330ml*24入/箱、600ml*12瓶/箱、10包/條"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">批發價 ($) *</label>
-                        <input type="number" min="0" x-model.number="prodForm.wholesale" required
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">批發價 (元) *</label>
+                        <input type="number" min="0" step="any" x-model.number="prodForm.wholesale" required
                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">建議售價 ($) *</label>
-                        <input type="number" min="0" x-model.number="prodForm.retail" required
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">建議售價 (元) *</label>
+                        <input type="number" min="0" step="any" x-model.number="prodForm.retail" required
                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
                     </div>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">專屬可更換天數（到期前 N 天）</label>
-                    <input type="number" min="0" x-model="prodForm.exchangeDays" placeholder="留白則沿用該種類預設天數（支援 0 天）"
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">到期前多久可更換 (天)</label>
+                    <input type="number" min="0" x-model="prodForm.exchangeDays" placeholder="留空則沿用該種類的預設預警天數"
                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    <p class="text-[11px] text-slate-400 mt-1">可填寫 0；若留空，系統將自動使用該種類的預警天數。</p>
                 </div>
                 <div class="flex justify-end gap-2 pt-2">
                     <button type="button" @click="showProdModal = false" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">取消</button>
@@ -763,15 +771,18 @@
             </div>
             <div class="p-5 space-y-4">
                 <form @submit.prevent="addCategory()" class="flex gap-2">
-                    <input type="text" x-model="newCategoryName" placeholder="輸入新種類名稱"
+                    <input type="text" x-model="newCategoryName" placeholder="輸入新種類名稱..." required
                            class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                    <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold">新增</button>
+                    <button type="submit" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shrink-0">新增</button>
                 </form>
                 <div class="space-y-2 max-h-60 overflow-y-auto">
                     <template x-for="cat in categories" :key="cat">
                         <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-100">
-                            <span class="font-semibold text-sm text-slate-700" x-text="cat"></span>
-                            <button @click="deleteCategory(cat)" class="text-red-500 hover:text-red-700 text-xs px-2 py-1"><i class="fa-solid fa-trash"></i></button>
+                            <span class="text-sm font-semibold text-slate-700" x-text="cat"></span>
+                            <button type="button" @click="deleteCategory(cat)" x-show="categories.length > 1"
+                                    class="text-red-500 hover:text-red-700 text-xs px-2 py-1 rounded-lg hover:bg-red-50 transition">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
                         </div>
                     </template>
                 </div>
@@ -786,19 +797,23 @@
                 <h3 class="font-extrabold text-slate-800">各種類預設預警天數</h3>
                 <button @click="showThresholdModal = false" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
-            <div class="p-5 space-y-3 max-h-[70vh] overflow-y-auto">
-                <template x-for="cat in categories" :key="cat">
-                    <div class="flex items-center justify-between gap-3">
-                        <span class="font-semibold text-sm text-slate-700" x-text="cat"></span>
-                        <div class="flex items-center gap-1.5">
-                            <input type="number" min="0" x-model.number="thresholds[cat]" @change="persistData('已更新預警天數')"
-                                   class="w-20 px-2.5 py-1.5 rounded-lg border border-slate-200 text-center text-sm font-bold">
-                            <span class="text-xs text-slate-500">天</span>
+            <div class="p-5 space-y-3">
+                <p class="text-xs text-slate-500">若單一產品有另外設定「可更換天數」，將優先採用產品專屬設定。</p>
+                <div class="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+                    <template x-for="cat in categories" :key="cat">
+                        <div class="flex items-center justify-between gap-3">
+                            <label class="text-sm font-semibold text-slate-700" x-text="cat"></label>
+                            <div class="flex items-center gap-1.5">
+                                <input type="number" min="0" x-model.number="thresholds[cat]"
+                                       class="w-20 px-2.5 py-1.5 rounded-xl border border-slate-200 text-sm text-right focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                                <span class="text-xs text-slate-500">天</span>
+                            </div>
                         </div>
-                    </div>
-                </template>
-                <div class="pt-2 text-right">
-                    <button @click="showThresholdModal = false" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold">完成</button>
+                    </template>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" @click="showThresholdModal = false" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">關閉</button>
+                    <button type="button" @click="showThresholdModal = false; persistData('已更新預警天數設定')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">儲存設定</button>
                 </div>
             </div>
         </div>
@@ -821,8 +836,8 @@
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1">店家等級</label>
                         <select x-model="storeForm.level"
-                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none text-sm">
-                            <option value="">-- 未設定 --</option>
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            <option value="">未設定</option>
                             <option value="A級">A級</option>
                             <option value="B級">B級</option>
                             <option value="C級">C級</option>
@@ -830,56 +845,51 @@
                         </select>
                     </div>
                 </div>
-
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 mb-1">店家名稱 *</label>
                     <input type="text" x-model="storeForm.name" required placeholder="例如：順發雜貨店"
                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
                 </div>
-
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">負責人</label>
+                        <input type="text" x-model="storeForm.owner" placeholder="例如：陳老闆"
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">電話</label>
+                        <input type="text" x-model="storeForm.phone" placeholder="例如：037-461234"
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">地址</label>
+                    <input type="text" x-model="storeForm.address" placeholder="輸入店家地址"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 mb-1.5">簽約品項（可複選）</label>
                     <div class="flex flex-wrap gap-1.5 mb-2">
                         <template x-for="opt in contractOptions" :key="opt">
                             <button type="button" @click="toggleStoreContract(opt)"
                                     :class="storeForm.contracts.includes(opt) ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'"
-                                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition" x-text="opt"></button>
+                                    class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition" x-text="opt"></button>
                         </template>
                     </div>
                     <div class="flex gap-2">
-                        <input type="text" x-model="customContractInput" @keydown.enter.prevent="addCustomContract()" placeholder="其他簽約品項..."
-                               class="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                        <button type="button" @click="addCustomContract()" class="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold">加入</button>
+                        <input type="text" x-model="customContractInput" @keydown.enter.prevent="addCustomContract()" placeholder="其他自訂簽約品項..."
+                               class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        <button type="button" @click="addCustomContract()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">加入</button>
                     </div>
                     <div x-show="storeForm.contracts.length > 0" class="flex flex-wrap gap-1 mt-2">
                         <template x-for="c in storeForm.contracts" :key="c">
                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">
                                 <span x-text="c"></span>
-                                <button type="button" @click="toggleStoreContract(c)" class="text-emerald-500 hover:text-red-500"><i class="fa-solid fa-xmark"></i></button>
+                                <button type="button" @click="toggleStoreContract(c)" class="hover:text-red-500"><i class="fa-solid fa-xmark text-[10px]"></i></button>
                             </span>
                         </template>
                     </div>
                 </div>
-
-                <div class="grid grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">負責人</label>
-                        <input type="text" x-model="storeForm.owner" placeholder="老闆/店長姓名"
-                               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">聯絡電話</label>
-                        <input type="text" x-model="storeForm.phone" placeholder="037-xxxxxx"
-                               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                    </div>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 mb-1">地址</label>
-                    <input type="text" x-model="storeForm.address" placeholder="店家地址"
-                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                </div>
-
                 <div class="flex justify-end gap-2 pt-2">
                     <button type="button" @click="showStoreModal = false" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">取消</button>
                     <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm">儲存</button>
@@ -898,7 +908,7 @@
             <form @submit.prevent="savePromo()" class="p-5 space-y-3.5">
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 mb-1">促案名稱 *</label>
-                    <input type="text" x-model="promoForm.title" required placeholder="例如：金牌啤酒歲末促案"
+                    <input type="text" x-model="promoForm.title" required placeholder="例如：金牌台灣啤酒 歲末衝刺促案"
                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
                 </div>
                 <div class="grid grid-cols-2 gap-3">
@@ -1162,7 +1172,7 @@
 
                 // 表單物件
                 invForm: { id: null, storeName: '', category: '', productName: '', batchNo: '', expiryDate: '', qty: 1, unit: '罐', note: '' },
-                prodForm: { id: null, code: '', name: '', category: '啤酒', wholesale: 0, retail: 0, exchangeDays: '' },
+                prodForm: { id: null, code: '', name: '', category: '啤酒', spec: '', wholesale: 0, retail: 0, exchangeDays: '' },
                 storeForm: { id: null, code: '', name: '', level: '', contracts: [], owner: '', phone: '', address: '' },
                 contractOptions: ['S級菸架', 'A級菸架', '烈酒架', '落地陳列', '冰箱黃金', '端架陳列'],
                 customContractInput: '',
@@ -1381,7 +1391,7 @@
                     return this.products.filter(p => {
                         if (this.priceCategoryFilter && p.category !== this.priceCategoryFilter) return false;
                         if (!q) return true;
-                        return [p.name, p.code, p.category].some(v => (v || '').toLowerCase().includes(q));
+                        return [p.name, p.code, p.category, p.spec].some(v => (v || '').toLowerCase().includes(q));
                     });
                 },
 
@@ -1476,9 +1486,9 @@
                 // CRUD：產品
                 openProdModal(prod = null) {
                     if (prod) {
-                        this.prodForm = { ...prod };
+                        this.prodForm = { spec: '', ...prod };
                     } else {
-                        this.prodForm = { id: null, code: '', name: '', category: this.categories[0] || '啤酒', wholesale: 0, retail: 0, exchangeDays: '' };
+                        this.prodForm = { id: null, code: '', name: '', category: this.categories[0] || '啤酒', spec: '', wholesale: 0, retail: 0, exchangeDays: '' };
                     }
                     this.showProdModal = true;
                 },
