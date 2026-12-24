@@ -966,6 +966,16 @@
                         <span x-show="syncStatus === 'connecting'" class="text-amber-600 font-bold">● 連線中...</span>
                         <span x-show="syncStatus === 'offline'" class="text-slate-500 font-bold">● 離線模式（僅存於本機）</span>
                     </p>
+                    <p x-show="syncErrorMsg" class="text-[11px] text-red-600 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5 mt-2 break-all" x-text="'錯誤原因：' + syncErrorMsg"></p>
+                    <p class="text-[10px] text-slate-400 mt-1.5 font-mono" x-show="lastSyncedAt" x-text="'最後同步時間：' + lastSyncedAt"></p>
+                    <div class="grid grid-cols-2 gap-2 mt-2.5">
+                        <button @click="forcePushCloud()" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold transition">
+                            <i class="fa-solid fa-cloud-arrow-up mr-1"></i>推送到雲端
+                        </button>
+                        <button @click="forcePullCloud()" class="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs font-bold transition">
+                            <i class="fa-solid fa-cloud-arrow-down mr-1"></i>從雲端拉取
+                        </button>
+                    </div>
                 </div>
 
                 <div class="pt-3 border-t border-slate-100 space-y-2">
@@ -1043,34 +1053,40 @@
         }
 
         window.ttlFirebase = {
-            async subscribe(syncId, onData, onStatus) {
+            async subscribe(syncId, onData, onStatus, onError) {
                 onStatus('connecting');
+                if (onError) onError('');
                 const ok = await ensureFirebase();
                 if (!ok || !authReady) {
                     onStatus('offline');
+                    if (onError) onError('Firebase 初始化或匿名登入失敗（請檢查 Authentication 是否已啟用匿名登入）');
                     return;
                 }
                 if (unsubSnapshot) unsubSnapshot();
                 const ref = doc(db, 'artifacts', appId, 'public', 'data', 'ttl_sales', syncId);
                 unsubSnapshot = onSnapshot(ref, (snap) => {
                     onStatus('connected');
+                    if (onError) onError('');
                     if (snap.exists()) {
                         onData(snap.data());
                     }
                 }, (err) => {
                     console.warn('Firestore 監聽錯誤:', err);
                     onStatus('offline');
+                    if (onError) onError(err.code ? err.code + '：' + err.message : (err.message || '權限不足或網路異常'));
                 });
             },
-            async save(syncId, payload) {
+            async save(syncId, payload, onError) {
                 try {
                     const ok = await ensureFirebase();
                     if (!ok || !db) return false;
                     const ref = doc(db, 'artifacts', appId, 'public', 'data', 'ttl_sales', syncId);
                     await setDoc(ref, { ...payload, updatedAt: Date.now() }, { merge: true });
+                    if (onError) onError('');
                     return true;
                 } catch (e) {
                     console.warn('Firestore 寫入失敗:', e);
+                    if (onError) onError(e.code ? e.code + '：' + e.message : (e.message || '寫入雲端失敗'));
                     return false;
                 }
             }
@@ -1115,6 +1131,8 @@
                 syncId: localStorage.getItem('ttl_sync_id') || 'ttl-default-office',
                 syncIdInput: '',
                 syncStatus: 'connecting',
+                syncErrorMsg: '',
+                lastSyncedAt: '',
 
                 categories: [...defaultCategories],
                 thresholds: { ...defaultThresholds },
@@ -1213,7 +1231,10 @@
                         this.showToast('瀏覽器儲存空間受限，請使用雲端同步或匯出備份', 'error');
                     }
                     if (window.ttlFirebase) {
-                        window.ttlFirebase.save(this.syncId, payload);
+                        const ok = await window.ttlFirebase.save(this.syncId, payload, (err) => {
+                            this.syncErrorMsg = err || '';
+                        });
+                        if (ok) this.lastSyncedAt = new Date().toLocaleTimeString('zh-TW', { hour12: false });
                     }
                     if (msg) this.showToast(msg);
                 },
@@ -1224,12 +1245,34 @@
                         this.syncId,
                         (data) => {
                             this.applyData(data);
+                            this.lastSyncedAt = new Date().toLocaleTimeString('zh-TW', { hour12: false });
                             try {
                                 localStorage.setItem(this.storageKey(), JSON.stringify(this.getPayload()));
                             } catch (e) {}
                         },
-                        (status) => { this.syncStatus = status; }
+                        (status) => { this.syncStatus = status; },
+                        (err) => { this.syncErrorMsg = err || ''; }
                     );
+                },
+
+                async forcePushCloud() {
+                    if (!window.ttlFirebase) return;
+                    const ok = await window.ttlFirebase.save(this.syncId, this.getPayload(), (err) => {
+                        this.syncErrorMsg = err || '';
+                    });
+                    if (ok) {
+                        this.syncStatus = 'connected';
+                        this.lastSyncedAt = new Date().toLocaleTimeString('zh-TW', { hour12: false });
+                        this.showToast('已將本機資料推送至雲端');
+                    } else {
+                        this.showToast('推送失敗，請查看視窗中的錯誤原因', 'error');
+                    }
+                },
+
+                forcePullCloud() {
+                    if (!window.ttlFirebase) return;
+                    this.connectFirebase();
+                    this.showToast('已重新連線並從雲端拉取資料');
                 },
 
                 applySyncId() {
