@@ -1,0 +1,1586 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>台酒訪銷員行動助手 - TTL Sales Go</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <!-- Alpine.js -->
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.5/dist/cdn.min.js"></script>
+    <!-- Google Fonts: Noto Sans TC & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;600;700;900&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            background-color: #f4f7f5;
+            background-image:
+                radial-gradient(at 0% 0%, rgba(16, 185, 129, 0.14) 0px, transparent 50%),
+                radial-gradient(at 100% 0%, rgba(245, 158, 11, 0.10) 0px, transparent 48%),
+                radial-gradient(at 50% 100%, rgba(5, 150, 105, 0.08) 0px, transparent 50%);
+            background-attachment: fixed;
+            -webkit-tap-highlight-color: transparent;
+        }
+        [x-cloak] { display: none !important; }
+        .card-elevate {
+            transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+        .card-elevate:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
+        }
+        .glass-nav {
+            background: rgba(255, 255, 255, 0.88);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+        }
+        .header-gradient {
+            background: linear-gradient(135deg, #064e3b 0%, #047857 55%, #065f46 100%);
+        }
+        /* 自訂捲軸 */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        @media (max-width: 767px) {
+            body { padding-bottom: 5.5rem; }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen" x-data="ttlApp()" x-init="initApp()">
+
+    <!-- 頂部導覽列 (電腦版與手機版共用標題列) -->
+    <header class="header-gradient text-white shadow-lg sticky top-0 z-30 border-b border-emerald-900/30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16 md:h-[72px] gap-3">
+                <!-- Logo 與標題 -->
+                <div class="flex items-center gap-3 shrink-0">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-300 to-amber-500 text-emerald-950 flex items-center justify-center shadow-md shadow-amber-900/20 font-black text-lg">
+                        <i class="fa-solid fa-wine-bottle"></i>
+                    </div>
+                    <div>
+                        <h1 class="font-extrabold text-base md:text-lg tracking-tight leading-tight">台酒訪銷員助手</h1>
+                        <p class="text-[11px] text-emerald-200 font-medium hidden sm:block">TTL Sales Go · 雲端同步版</p>
+                    </div>
+                </div>
+
+                <!-- 電腦版頂部導覽分頁 (統一兩行對齊排版) -->
+                <nav class="hidden md:flex items-center gap-1 lg:gap-1.5">
+                    <button @click="activeTab = 'alerts'"
+                            :class="activeTab === 'alerts' ? 'bg-white/20 text-white shadow-inner' : 'text-emerald-100 hover:bg-white/10 hover:text-white'"
+                            class="flex flex-col items-center justify-center min-w-[78px] px-3 py-1.5 rounded-xl transition whitespace-nowrap">
+                        <span class="relative text-base leading-none mb-1">
+                            <i class="fa-solid fa-bell"></i>
+                            <span x-show="expiredCount > 0" class="absolute -top-1 -right-2 w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-emerald-800"></span>
+                            <span x-show="expiredCount === 0 && warningCount > 0" class="absolute -top-1 -right-2 w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-emerald-800"></span>
+                        </span>
+                        <span class="text-xs font-semibold leading-none">即期警示</span>
+                    </button>
+
+                    <button @click="activeTab = 'inventory'"
+                            :class="activeTab === 'inventory' ? 'bg-white/20 text-white shadow-inner' : 'text-emerald-100 hover:bg-white/10 hover:text-white'"
+                            class="flex flex-col items-center justify-center min-w-[78px] px-3 py-1.5 rounded-xl transition whitespace-nowrap">
+                        <i class="fa-solid fa-boxes-stacked text-base leading-none mb-1"></i>
+                        <span class="text-xs font-semibold leading-none">店家庫存</span>
+                    </button>
+
+                    <button @click="activeTab = 'prices'"
+                            :class="activeTab === 'prices' ? 'bg-white/20 text-white shadow-inner' : 'text-emerald-100 hover:bg-white/10 hover:text-white'"
+                            class="flex flex-col items-center justify-center min-w-[78px] px-3 py-1.5 rounded-xl transition whitespace-nowrap">
+                        <i class="fa-solid fa-tags text-base leading-none mb-1"></i>
+                        <span class="text-xs font-semibold leading-none">產品價格</span>
+                    </button>
+
+                    <button @click="activeTab = 'promos'"
+                            :class="activeTab === 'promos' ? 'bg-white/20 text-white shadow-inner' : 'text-emerald-100 hover:bg-white/10 hover:text-white'"
+                            class="flex flex-col items-center justify-center min-w-[78px] px-3 py-1.5 rounded-xl transition whitespace-nowrap">
+                        <i class="fa-solid fa-bullhorn text-base leading-none mb-1"></i>
+                        <span class="text-xs font-semibold leading-none">促案檢視</span>
+                    </button>
+
+                    <button @click="activeTab = 'stores'"
+                            :class="activeTab === 'stores' ? 'bg-white/20 text-white shadow-inner' : 'text-emerald-100 hover:bg-white/10 hover:text-white'"
+                            class="flex flex-col items-center justify-center min-w-[78px] px-3 py-1.5 rounded-xl transition whitespace-nowrap">
+                        <i class="fa-solid fa-store text-base leading-none mb-1"></i>
+                        <span class="text-xs font-semibold leading-none">店家管理</span>
+                    </button>
+                </nav>
+
+                <!-- 右側同步狀態按鈕 -->
+                <div class="flex items-center gap-2 shrink-0">
+                    <button @click="showSyncModal = true"
+                            class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 text-xs font-semibold transition">
+                        <span class="w-2.5 h-2.5 rounded-full shrink-0"
+                              :class="{
+                                  'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]': syncStatus === 'connected',
+                                  'bg-amber-300 animate-pulse': syncStatus === 'connecting',
+                                  'bg-slate-300': syncStatus === 'offline'
+                              }"></span>
+                        <span class="hidden sm:inline max-w-[130px] truncate" x-text="syncId"></span>
+                        <span class="sm:hidden">同步</span>
+                        <i class="fa-solid fa-gear text-emerald-200 text-[11px]"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主內容區 -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 md:py-7">
+
+        <!-- ==================== 分頁 1：即期警示儀表板 ==================== -->
+        <section x-show="activeTab === 'alerts'" x-cloak class="space-y-5">
+            <!-- 狀態 KPI 卡片 (可點擊切換篩選，再點一次回到全部) -->
+            <div class="grid grid-cols-3 gap-3 md:gap-5">
+                <!-- 已過期 -->
+                <button type="button" @click="toggleAlertFilter('expired')"
+                        :class="alertFilter === 'expired' ? 'ring-2 ring-red-500 border-red-400 bg-red-50/90 shadow-md' : 'border-red-100 bg-white/90 hover:border-red-300'"
+                        class="card-elevate text-left rounded-2xl p-3.5 md:p-5 border shadow-sm relative overflow-hidden">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs md:text-sm font-bold text-red-700">已過期商品</span>
+                        <span class="w-7 h-7 md:w-9 md:h-9 rounded-xl bg-red-100 text-red-600 flex items-center justify-center text-xs md:text-base">
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                        </span>
+                    </div>
+                    <div class="text-2xl md:text-4xl font-black text-red-600 leading-none" x-text="expiredCount"></div>
+                    <p class="text-[10px] md:text-xs text-red-500/80 mt-1.5 font-medium">點擊篩選</p>
+                </button>
+
+                <!-- 即期警示 -->
+                <button type="button" @click="toggleAlertFilter('warning')"
+                        :class="alertFilter === 'warning' ? 'ring-2 ring-amber-500 border-amber-400 bg-amber-50/90 shadow-md' : 'border-amber-100 bg-white/90 hover:border-amber-300'"
+                        class="card-elevate text-left rounded-2xl p-3.5 md:p-5 border shadow-sm relative overflow-hidden">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs md:text-sm font-bold text-amber-700">即期警示</span>
+                        <span class="w-7 h-7 md:w-9 md:h-9 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center text-xs md:text-base">
+                            <i class="fa-solid fa-clock"></i>
+                        </span>
+                    </div>
+                    <div class="text-2xl md:text-4xl font-black text-amber-600 leading-none" x-text="warningCount"></div>
+                    <p class="text-[10px] md:text-xs text-amber-600/80 mt-1.5 font-medium">可更換 / 預警</p>
+                </button>
+
+                <!-- 安全效期 -->
+                <button type="button" @click="toggleAlertFilter('safe')"
+                        :class="alertFilter === 'safe' ? 'ring-2 ring-emerald-500 border-emerald-400 bg-emerald-50/90 shadow-md' : 'border-emerald-100 bg-white/90 hover:border-emerald-300'"
+                        class="card-elevate text-left rounded-2xl p-3.5 md:p-5 border shadow-sm relative overflow-hidden">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs md:text-sm font-bold text-emerald-700">安全效期庫存</span>
+                        <span class="w-7 h-7 md:w-9 md:h-9 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center text-xs md:text-base">
+                            <i class="fa-solid fa-circle-check"></i>
+                        </span>
+                    </div>
+                    <div class="text-2xl md:text-4xl font-black text-emerald-600 leading-none" x-text="safeCount"></div>
+                    <p class="text-[10px] md:text-xs text-emerald-600/80 mt-1.5 font-medium">效期正常</p>
+                </button>
+            </div>
+
+            <!-- 標題與快速操作列 -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 flex-wrap">
+                    <h2 class="text-lg font-extrabold text-slate-800">
+                        <i class="fa-solid fa-radar text-emerald-600 mr-1.5"></i>
+                        <span x-show="alertFilter === 'action'">需優先拜訪處理清單</span>
+                        <span x-show="alertFilter === 'expired'" class="text-red-600">已過期商品清單</span>
+                        <span x-show="alertFilter === 'warning'" class="text-amber-600">即期 / 可更換商品清單</span>
+                        <span x-show="alertFilter === 'safe'" class="text-emerald-700">安全效期庫存清單</span>
+                    </h2>
+                    <button x-show="alertFilter !== 'action'" @click="alertFilter = 'action'"
+                            class="px-2.5 py-1 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold transition">
+                        <i class="fa-solid fa-rotate-left mr-1"></i>顯示全部
+                    </button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button @click="showThresholdModal = true"
+                            class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs md:text-sm font-semibold shadow-sm transition">
+                        <i class="fa-solid fa-sliders mr-1.5 text-emerald-600"></i>預警天數設定
+                    </button>
+                    <button @click="openInvModal()"
+                            class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs md:text-sm font-bold shadow-sm transition">
+                        <i class="fa-solid fa-plus mr-1.5"></i>新增庫存
+                    </button>
+                </div>
+            </div>
+
+            <!-- 警示卡片列表 -->
+            <div x-show="filteredAlertItems.length === 0" class="bg-white/90 rounded-2xl border border-slate-200 p-10 text-center shadow-sm">
+                <div class="w-14 h-14 mx-auto rounded-full bg-emerald-50 text-emerald-500 flex items-center justify-center text-2xl mb-3">
+                    <i class="fa-solid fa-shield-heart"></i>
+                </div>
+                <p class="font-bold text-slate-700">目前此分類沒有符合的紀錄</p>
+                <p class="text-xs text-slate-500 mt-1">可以點擊上方其他狀態卡片切換檢視，或新增店家庫存資料。</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <template x-for="item in filteredAlertItems" :key="item.id">
+                    <div class="card-elevate rounded-2xl bg-white/95 border shadow-sm p-4 flex flex-col justify-between"
+                         :class="{
+                             'border-red-200 ring-1 ring-red-100': item._status === 'expired',
+                             'border-amber-200 ring-1 ring-amber-100': item._status === 'warning',
+                             'border-emerald-200 ring-1 ring-emerald-100': item._status === 'safe'
+                         }">
+                        <div>
+                            <div class="flex items-start justify-between gap-2 mb-2">
+                                <div>
+                                    <span x-show="getStoreCode(item.storeName)" class="inline-block px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[10px] font-bold mr-1" x-text="getStoreCode(item.storeName)"></span>
+                                    <span class="font-extrabold text-slate-800 text-sm" x-text="item.storeName"></span>
+                                </div>
+                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0"
+                                      :class="{
+                                          'bg-red-100 text-red-700': item._status === 'expired',
+                                          'bg-amber-100 text-amber-800': item._status === 'warning',
+                                          'bg-emerald-100 text-emerald-700': item._status === 'safe'
+                                      }">
+                                    <span x-show="item._daysLeft < 0" x-text="'已過期 ' + Math.abs(item._daysLeft) + ' 天'"></span>
+                                    <span x-show="item._daysLeft === 0">今天到期</span>
+                                    <span x-show="item._daysLeft > 0" x-text="'剩餘 ' + item._daysLeft + ' 天'"></span>
+                                </span>
+                            </div>
+
+                            <div class="flex items-center gap-1.5 flex-wrap mb-2">
+                                <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-semibold" x-text="item.category"></span>
+                                <span x-show="getProductCode(item.productName)" class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-mono text-[10px] font-bold" x-text="getProductCode(item.productName)"></span>
+                                <h3 class="font-bold text-slate-900 text-base w-full mt-0.5" x-text="item.productName"></h3>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+                                <div>
+                                    <span class="text-slate-400 block text-[10px]">效期 (到期日)</span>
+                                    <span class="font-bold text-slate-700" x-text="item.expiryDate"></span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block text-[10px]">現有數量</span>
+                                    <span class="font-bold text-slate-700" x-text="item.qty + ' ' + (item.unit || '罐')"></span>
+                                </div>
+                                <div x-show="item.batchNo">
+                                    <span class="text-slate-400 block text-[10px]">批號</span>
+                                    <span class="font-mono font-semibold text-slate-600" x-text="item.batchNo"></span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400 block text-[10px]">預警/可換門檻</span>
+                                    <span class="font-semibold text-slate-600" x-text="item._threshold + ' 天'"></span>
+                                </div>
+                            </div>
+
+                            <p x-show="item.note" class="mt-2.5 text-xs text-slate-600 bg-amber-50/60 border border-amber-100 rounded-lg px-2.5 py-1.5">
+                                <i class="fa-regular fa-note-sticky text-amber-500 mr-1"></i><span x-text="item.note"></span>
+                            </p>
+                        </div>
+
+                        <div class="flex justify-end gap-2 mt-3 pt-2.5 border-t border-slate-100">
+                            <button @click="openInvModal(item)" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+                                <i class="fa-solid fa-pen mr-1"></i>編輯
+                            </button>
+                            <button @click="deleteInventory(item.id)" class="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold transition">
+                                <i class="fa-solid fa-trash mr-1"></i>刪除
+                            </button>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </section>
+
+        <!-- ==================== 分頁 2：店家庫存管理 ==================== -->
+        <section x-show="activeTab === 'inventory'" x-cloak class="space-y-4">
+            <div class="bg-white/95 rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <div class="relative flex-1">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <input type="text" x-model="invSearch" placeholder="搜尋店家、店家代號、產品、產品代號、批號或備註..."
+                               class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500 focus:outline-none text-sm">
+                    </div>
+                    <select x-model="invCategoryFilter" class="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        <option value="">所有產品種類</option>
+                        <template x-for="cat in categories" :key="cat">
+                            <option :value="cat" x-text="cat"></option>
+                        </template>
+                    </select>
+                    <button @click="openInvModal()"
+                            class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition shrink-0">
+                        <i class="fa-solid fa-plus mr-1.5"></i>新增庫存紀錄
+                    </button>
+                </div>
+            </div>
+
+            <div x-show="filteredInventory.length === 0" class="bg-white/90 rounded-2xl border border-slate-200 p-10 text-center shadow-sm">
+                <p class="font-bold text-slate-700">找不到符合條件的庫存紀錄</p>
+                <p class="text-xs text-slate-500 mt-1">請調整搜尋條件或點擊「新增庫存紀錄」。</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <template x-for="item in filteredInventory" :key="item.id">
+                    <div class="card-elevate rounded-2xl bg-white/95 border border-slate-200 shadow-sm p-4 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-start justify-between gap-2 mb-2">
+                                <div>
+                                    <span x-show="getStoreCode(item.storeName)" class="inline-block px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[10px] font-bold mr-1" x-text="getStoreCode(item.storeName)"></span>
+                                    <span class="font-extrabold text-slate-800 text-sm" x-text="item.storeName"></span>
+                                </div>
+                                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0"
+                                      :class="{
+                                          'bg-red-100 text-red-700': item._status === 'expired',
+                                          'bg-amber-100 text-amber-800': item._status === 'warning',
+                                          'bg-emerald-100 text-emerald-700': item._status === 'safe'
+                                      }"
+                                      x-text="item._daysLeft < 0 ? '已過期' : (item._daysLeft === 0 ? '今天到期' : '剩 ' + item._daysLeft + ' 天')"></span>
+                            </div>
+
+                            <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                                <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-semibold" x-text="item.category"></span>
+                                <span x-show="getProductCode(item.productName)" class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-mono text-[10px] font-bold" x-text="getProductCode(item.productName)"></span>
+                            </div>
+                            <h3 class="font-bold text-slate-900 text-base mb-2.5" x-text="item.productName"></h3>
+
+                            <div class="flex items-center justify-between text-xs bg-slate-50 rounded-xl px-3 py-2 border border-slate-100">
+                                <div>
+                                    <span class="text-slate-400">效期：</span>
+                                    <span class="font-bold text-slate-700" x-text="item.expiryDate"></span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-400">數量：</span>
+                                    <span class="font-extrabold text-emerald-700 text-sm" x-text="item.qty + ' ' + (item.unit || '罐')"></span>
+                                </div>
+                            </div>
+                            <p x-show="item.batchNo" class="text-[11px] text-slate-500 mt-2 font-mono">批號：<span x-text="item.batchNo"></span></p>
+                            <p x-show="item.note" class="mt-2 text-xs text-slate-600 bg-slate-50 border border-slate-100 rounded-lg px-2.5 py-1.5">
+                                <i class="fa-regular fa-note-sticky text-slate-400 mr-1"></i><span x-text="item.note"></span>
+                            </p>
+                        </div>
+
+                        <div class="flex justify-end gap-2 mt-3 pt-2.5 border-t border-slate-100">
+                            <button @click="openInvModal(item)" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+                                <i class="fa-solid fa-pen mr-1"></i>修改
+                            </button>
+                            <button @click="deleteInventory(item.id)" class="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold transition">
+                                <i class="fa-solid fa-trash mr-1"></i>刪除
+                            </button>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </section>
+
+        <!-- ==================== 分頁 3：產品與價格查詢 ==================== -->
+        <section x-show="activeTab === 'prices'" x-cloak class="space-y-4">
+            <div class="bg-white/95 rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <div class="relative flex-1">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <input type="text" x-model="priceSearch" placeholder="輸入產品名稱、產品代號或種類快速報價..."
+                               class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500 focus:outline-none text-sm">
+                    </div>
+                    <div class="flex gap-2 flex-wrap">
+                        <button @click="showCategoryModal = true"
+                                class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition">
+                            <i class="fa-solid fa-layer-group mr-1.5 text-emerald-600"></i>管理種類
+                        </button>
+                        <button @click="openProdModal()"
+                                class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition">
+                            <i class="fa-solid fa-plus mr-1.5"></i>新增產品
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 種類快速篩選按鈕列 -->
+                <div class="flex gap-1.5 overflow-x-auto pb-1">
+                    <button @click="priceCategoryFilter = ''"
+                            :class="priceCategoryFilter === '' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                            class="px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition">全部</button>
+                    <template x-for="cat in categories" :key="cat">
+                        <button @click="priceCategoryFilter = cat"
+                                :class="priceCategoryFilter === cat ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                                class="px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition" x-text="cat"></button>
+                    </template>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <template x-for="prod in filteredProducts" :key="prod.id">
+                    <div class="card-elevate rounded-2xl bg-white/95 border border-slate-200 shadow-sm p-4 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-1.5">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-semibold" x-text="prod.category"></span>
+                                    <span x-show="prod.code" class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-mono text-[10px] font-bold" x-text="prod.code"></span>
+                                </div>
+                                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200"
+                                      x-text="'可換：' + getProductThreshold(prod) + '天'"></span>
+                            </div>
+                            <h3 class="font-extrabold text-slate-800 text-base mb-3" x-text="prod.name"></h3>
+
+                            <div class="grid grid-cols-2 gap-2.5 bg-slate-50 rounded-xl p-3 border border-slate-100">
+                                <div>
+                                    <span class="block text-[10px] text-slate-400 font-semibold">批發價</span>
+                                    <span class="text-lg font-black text-emerald-700" x-text="'$' + prod.wholesale"></span>
+                                </div>
+                                <div class="border-l border-slate-200 pl-3">
+                                    <span class="block text-[10px] text-slate-400 font-semibold">建議售價</span>
+                                    <span class="text-lg font-black text-slate-800" x-text="'$' + prod.retail"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2 mt-3 pt-2.5 border-t border-slate-100">
+                            <button @click="quickAddToInventory(prod)" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold transition">
+                                <i class="fa-solid fa-box-open mr-1"></i>帶入庫存
+                            </button>
+                            <div class="flex gap-1.5">
+                                <button @click="openProdModal(prod)" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+                                    <i class="fa-solid fa-pen"></i>
+                                </button>
+                                <button @click="deleteProduct(prod.id)" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold transition">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </section>
+
+        <!-- ==================== 分頁 4：促案檢視 ==================== -->
+        <section x-show="activeTab === 'promos'" x-cloak class="space-y-4">
+            <div class="bg-white/95 rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-3">
+                <div class="relative flex-1">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                    <input type="text" x-model="promoSearch" placeholder="搜尋促案名稱、活動品項或門檻..."
+                           class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500 focus:outline-none text-sm">
+                </div>
+                <select x-model="promoStatusFilter" class="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    <option value="">全部狀態</option>
+                    <option value="active">進行中</option>
+                    <option value="upcoming">即將開始</option>
+                    <option value="ended">已結束</option>
+                </select>
+                <button @click="openPromoModal()"
+                        class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition shrink-0">
+                    <i class="fa-solid fa-plus mr-1.5"></i>新增促案
+                </button>
+            </div>
+
+            <div x-show="filteredPromos.length === 0" class="bg-white/90 rounded-2xl border border-slate-200 p-10 text-center shadow-sm">
+                <p class="font-bold text-slate-700">目前沒有符合的促案活動</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <template x-for="promo in filteredPromos" :key="promo.id">
+                    <div class="card-elevate rounded-2xl bg-white/95 border border-slate-200 shadow-sm p-5 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-start justify-between gap-2 mb-2">
+                                <h3 class="font-extrabold text-slate-900 text-base md:text-lg" x-text="promo.title"></h3>
+                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0"
+                                      :class="{
+                                          'bg-emerald-100 text-emerald-700': getPromoStatus(promo) === 'active',
+                                          'bg-amber-100 text-amber-800': getPromoStatus(promo) === 'upcoming',
+                                          'bg-slate-200 text-slate-600': getPromoStatus(promo) === 'ended'
+                                      }"
+                                      x-text="getPromoStatus(promo) === 'active' ? '進行中' : (getPromoStatus(promo) === 'upcoming' ? '即將開始' : '已結束')"></span>
+                            </div>
+
+                            <p class="text-xs text-slate-500 font-medium mb-3">
+                                <i class="fa-regular fa-calendar mr-1.5 text-emerald-600"></i>
+                                <span x-text="promo.startDate + ' ～ ' + promo.endDate"></span>
+                            </p>
+
+                            <div class="bg-slate-50 rounded-xl p-3 border border-slate-100 mb-3">
+                                <span class="text-[10px] font-bold text-slate-400 uppercase block mb-1">活動品項</span>
+                                <p class="text-sm font-semibold text-slate-800" x-text="promo.items"></p>
+                            </div>
+
+                            <div class="space-y-1.5 mb-3">
+                                <span class="text-[10px] font-bold text-slate-400 uppercase block">促案門檻與優惠</span>
+                                <template x-for="(tier, idx) in (promo.tiers || [])" :key="idx">
+                                    <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-50/80 border border-amber-200/70 text-xs">
+                                        <span class="font-bold text-slate-800" x-text="tier.condition"></span>
+                                        <span class="font-extrabold text-amber-700" x-text="tier.reward"></span>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <p x-show="promo.note" class="text-xs text-slate-500 bg-slate-50 rounded-lg px-2.5 py-1.5 border border-slate-100">
+                                <i class="fa-regular fa-comment-dots mr-1"></i><span x-text="promo.note"></span>
+                            </p>
+                        </div>
+
+                        <div class="flex justify-end gap-2 mt-4 pt-3 border-t border-slate-100">
+                            <button @click="openPromoModal(promo)" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+                                <i class="fa-solid fa-pen mr-1"></i>編輯
+                            </button>
+                            <button @click="deletePromo(promo.id)" class="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold transition">
+                                <i class="fa-solid fa-trash mr-1"></i>刪除
+                            </button>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </section>
+
+        <!-- ==================== 分頁 5：店家管理 ==================== -->
+        <section x-show="activeTab === 'stores'" x-cloak class="space-y-4">
+            <div class="bg-white/95 rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-3">
+                <div class="relative flex-1">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                    <input type="text" x-model="storeSearch" placeholder="搜尋店名、代號、等級、簽約品項、負責人或地址..."
+                           class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500 focus:outline-none text-sm">
+                </div>
+                <button @click="openStoreModal()"
+                        class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition shrink-0">
+                    <i class="fa-solid fa-plus mr-1.5"></i>新增店家
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <template x-for="store in filteredStores" :key="store.id">
+                    <div class="card-elevate rounded-2xl bg-white/95 border border-slate-200 shadow-sm p-4 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                                        <span x-show="store.code" class="inline-block px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-100 text-slate-600" x-text="store.code"></span>
+                                        <span x-show="store.level" class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200" x-text="store.level"></span>
+                                    </div>
+                                    <h3 class="font-bold text-slate-800 text-base" x-text="store.name"></h3>
+                                </div>
+                                <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold shrink-0" x-text="countStoreInventory(store.name) + ' 筆庫存'"></span>
+                            </div>
+
+                            <p class="text-xs text-slate-600 mt-2 font-medium" x-show="store.owner"><i class="fa-solid fa-user-tie mr-1.5 text-emerald-600"></i>負責人：<span x-text="store.owner"></span></p>
+                            <p class="text-xs text-slate-500 mt-1.5" x-show="store.address"><i class="fa-solid fa-location-dot mr-1.5 text-slate-400"></i><span x-text="store.address"></span></p>
+                            <p class="text-xs text-slate-500 mt-1" x-show="store.phone"><i class="fa-solid fa-phone mr-1.5 text-slate-400"></i><span x-text="store.phone"></span></p>
+
+                            <div x-show="store.contracts && store.contracts.length > 0" class="mt-2.5 pt-2 border-t border-slate-100">
+                                <p class="text-[10px] font-semibold text-slate-400 mb-1"><i class="fa-solid fa-file-signature mr-1 text-emerald-600"></i>簽約品項：</p>
+                                <div class="flex flex-wrap gap-1">
+                                    <template x-for="c in (store.contracts || [])" :key="c">
+                                        <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold" x-text="c"></span>
+                                    </template>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex justify-end gap-2 mt-3 pt-2.5 border-t border-slate-100">
+                            <button @click="openStoreModal(store)" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+                                <i class="fa-solid fa-pen mr-1"></i>編輯
+                            </button>
+                            <button @click="deleteStore(store.id)" class="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold transition">
+                                <i class="fa-solid fa-trash mr-1"></i>刪除
+                            </button>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </section>
+    </main>
+
+    <!-- ==================== 手機版底部導覽列 (玻璃擬態) ==================== -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 glass-nav border-t border-slate-200/80 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
+        <div class="grid grid-cols-5 h-16">
+            <button @click="activeTab = 'alerts'" :class="activeTab === 'alerts' ? 'text-emerald-700' : 'text-slate-400'"
+                    class="flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold">
+                <span class="relative text-lg">
+                    <i class="fa-solid fa-bell"></i>
+                    <span x-show="expiredCount > 0" class="absolute -top-0.5 -right-1.5 w-2 h-2 rounded-full bg-red-500"></span>
+                    <span x-show="expiredCount === 0 && warningCount > 0" class="absolute -top-0.5 -right-1.5 w-2 h-2 rounded-full bg-amber-400"></span>
+                </span>
+                <span>警示</span>
+            </button>
+            <button @click="activeTab = 'inventory'" :class="activeTab === 'inventory' ? 'text-emerald-700' : 'text-slate-400'"
+                    class="flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold">
+                <i class="fa-solid fa-boxes-stacked text-lg"></i>
+                <span>庫存</span>
+            </button>
+            <button @click="activeTab = 'prices'" :class="activeTab === 'prices' ? 'text-emerald-700' : 'text-slate-400'"
+                    class="flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold">
+                <i class="fa-solid fa-tags text-lg"></i>
+                <span>價格</span>
+            </button>
+            <button @click="activeTab = 'promos'" :class="activeTab === 'promos' ? 'text-emerald-700' : 'text-slate-400'"
+                    class="flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold">
+                <i class="fa-solid fa-bullhorn text-lg"></i>
+                <span>促案</span>
+            </button>
+            <button @click="activeTab = 'stores'" :class="activeTab === 'stores' ? 'text-emerald-700' : 'text-slate-400'"
+                    class="flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold">
+                <i class="fa-solid fa-store text-lg"></i>
+                <span>店家</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- ==================== Modal：新增 / 編輯庫存 ==================== -->
+    <div x-show="showInvModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+        <div @click.outside="showInvModal = false" class="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 sticky top-0 bg-white z-10">
+                <h3 class="font-extrabold text-slate-800" x-text="invForm.id ? '編輯庫存紀錄' : '新增庫存紀錄'"></h3>
+                <button @click="showInvModal = false" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form @submit.prevent="saveInventory()" class="p-5 space-y-3.5">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">店家名稱 *</label>
+                    <input type="text" list="storeOptionsList" x-model="invForm.storeName" required placeholder="選擇或輸入店家名稱"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500 focus:outline-none text-sm">
+                    <datalist id="storeOptionsList">
+                        <template x-for="s in stores" :key="s.id">
+                            <option :value="s.name" x-text="(s.code ? '[' + s.code + '] ' : '') + s.name"></option>
+                        </template>
+                    </datalist>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">產品種類 (快速篩選)</label>
+                    <select x-model="invForm.category"
+                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none text-sm">
+                        <option value="">全部種類</option>
+                        <template x-for="cat in categories" :key="cat">
+                            <option :value="cat" x-text="cat"></option>
+                        </template>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">商品名稱 *</label>
+                    <input type="text" list="productOptionsList" x-model="invForm.productName" @change="autoFillCategoryFromProduct()" required placeholder="選擇或輸入商品名稱"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500 focus:outline-none text-sm">
+                    <datalist id="productOptionsList">
+                        <template x-for="p in productsFilteredForForm" :key="p.id">
+                            <option :value="p.name" x-text="(p.code ? '[' + p.code + '] ' : '') + p.name"></option>
+                        </template>
+                    </datalist>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">批號</label>
+                        <input type="text" x-model="invForm.batchNo" placeholder="選填"
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500 focus:outline-none text-sm font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">效期 (到期日) *</label>
+                        <input type="date" x-model="invForm.expiryDate" required
+                               class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500 focus:outline-none text-sm">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">現有數量 *</label>
+                        <input type="number" min="0" x-model.number="invForm.qty" required
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500 focus:outline-none text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">規格 / 單位</label>
+                        <input type="text" x-model="invForm.unit" placeholder="例如：罐、手、箱"
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500 focus:outline-none text-sm">
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                    <template x-for="u in ['罐', '手', '箱', '瓶', '包', '條']" :key="u">
+                        <button type="button" @click="invForm.unit = u"
+                                :class="invForm.unit === u ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'"
+                                class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition" x-text="u"></button>
+                    </template>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">備註</label>
+                    <textarea x-model="invForm.note" rows="2" placeholder="記錄拜訪重點或特殊狀況..."
+                              class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500 focus:outline-none text-sm"></textarea>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" @click="showInvModal = false" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">取消</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm">儲存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== Modal：新增 / 編輯產品 ==================== -->
+    <div x-show="showProdModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+        <div @click.outside="showProdModal = false" class="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+                <h3 class="font-extrabold text-slate-800" x-text="prodForm.id ? '編輯產品資料' : '新增產品資料'"></h3>
+                <button @click="showProdModal = false" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form @submit.prevent="saveProduct()" class="p-5 space-y-3.5">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">產品代號</label>
+                        <input type="text" x-model="prodForm.code" placeholder="如 TTL-B01"
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">產品種類 *</label>
+                        <select x-model="prodForm.category" required
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            <template x-for="cat in categories" :key="cat">
+                                <option :value="cat" x-text="cat"></option>
+                            </template>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">產品名稱 *</label>
+                    <input type="text" x-model="prodForm.name" required placeholder="例如：台灣啤酒金牌 330ml"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">批發價 ($) *</label>
+                        <input type="number" min="0" x-model.number="prodForm.wholesale" required
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">建議售價 ($) *</label>
+                        <input type="number" min="0" x-model.number="prodForm.retail" required
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">專屬可更換天數（到期前 N 天）</label>
+                    <input type="number" min="0" x-model="prodForm.exchangeDays" placeholder="留白則沿用該種類預設天數（支援 0 天）"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" @click="showProdModal = false" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">取消</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm">儲存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== Modal：管理產品種類 ==================== -->
+    <div x-show="showCategoryModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+        <div @click.outside="showCategoryModal = false" class="bg-white rounded-2xl shadow-xl w-full max-w-sm">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+                <h3 class="font-extrabold text-slate-800">管理產品種類</h3>
+                <button @click="showCategoryModal = false" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div class="p-5 space-y-4">
+                <form @submit.prevent="addCategory()" class="flex gap-2">
+                    <input type="text" x-model="newCategoryName" placeholder="輸入新種類名稱"
+                           class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold">新增</button>
+                </form>
+                <div class="space-y-2 max-h-60 overflow-y-auto">
+                    <template x-for="cat in categories" :key="cat">
+                        <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-100">
+                            <span class="font-semibold text-sm text-slate-700" x-text="cat"></span>
+                            <button @click="deleteCategory(cat)" class="text-red-500 hover:text-red-700 text-xs px-2 py-1"><i class="fa-solid fa-trash"></i></button>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== Modal：預警天數設定 ==================== -->
+    <div x-show="showThresholdModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+        <div @click.outside="showThresholdModal = false" class="bg-white rounded-2xl shadow-xl w-full max-w-sm">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+                <h3 class="font-extrabold text-slate-800">各種類預設預警天數</h3>
+                <button @click="showThresholdModal = false" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div class="p-5 space-y-3 max-h-[70vh] overflow-y-auto">
+                <template x-for="cat in categories" :key="cat">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="font-semibold text-sm text-slate-700" x-text="cat"></span>
+                        <div class="flex items-center gap-1.5">
+                            <input type="number" min="0" x-model.number="thresholds[cat]" @change="persistData('已更新預警天數')"
+                                   class="w-20 px-2.5 py-1.5 rounded-lg border border-slate-200 text-center text-sm font-bold">
+                            <span class="text-xs text-slate-500">天</span>
+                        </div>
+                    </div>
+                </template>
+                <div class="pt-2 text-right">
+                    <button @click="showThresholdModal = false" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold">完成</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== Modal：新增 / 編輯店家 ==================== -->
+    <div x-show="showStoreModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+        <div @click.outside="showStoreModal = false" class="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 sticky top-0 bg-white z-10">
+                <h3 class="font-extrabold text-slate-800" x-text="storeForm.id ? '編輯店家資料' : '新增店家資料'"></h3>
+                <button @click="showStoreModal = false" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form @submit.prevent="saveStore()" class="p-5 space-y-3.5">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">店家代號</label>
+                        <input type="text" x-model="storeForm.code" placeholder="如 S001"
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 font-mono text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">店家等級</label>
+                        <select x-model="storeForm.level"
+                                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none text-sm">
+                            <option value="">-- 未設定 --</option>
+                            <option value="A級">A級</option>
+                            <option value="B級">B級</option>
+                            <option value="C級">C級</option>
+                            <option value="鋪貨商">鋪貨商</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">店家名稱 *</label>
+                    <input type="text" x-model="storeForm.name" required placeholder="例如：順發雜貨店"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">簽約品項（可複選）</label>
+                    <div class="flex flex-wrap gap-1.5 mb-2">
+                        <template x-for="opt in contractOptions" :key="opt">
+                            <button type="button" @click="toggleStoreContract(opt)"
+                                    :class="storeForm.contracts.includes(opt) ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'"
+                                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition" x-text="opt"></button>
+                        </template>
+                    </div>
+                    <div class="flex gap-2">
+                        <input type="text" x-model="customContractInput" @keydown.enter.prevent="addCustomContract()" placeholder="其他簽約品項..."
+                               class="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        <button type="button" @click="addCustomContract()" class="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold">加入</button>
+                    </div>
+                    <div x-show="storeForm.contracts.length > 0" class="flex flex-wrap gap-1 mt-2">
+                        <template x-for="c in storeForm.contracts" :key="c">
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold">
+                                <span x-text="c"></span>
+                                <button type="button" @click="toggleStoreContract(c)" class="text-emerald-500 hover:text-red-500"><i class="fa-solid fa-xmark"></i></button>
+                            </span>
+                        </template>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">負責人</label>
+                        <input type="text" x-model="storeForm.owner" placeholder="老闆/店長姓名"
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">聯絡電話</label>
+                        <input type="text" x-model="storeForm.phone" placeholder="037-xxxxxx"
+                               class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">地址</label>
+                    <input type="text" x-model="storeForm.address" placeholder="店家地址"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" @click="showStoreModal = false" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">取消</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm">儲存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== Modal：新增 / 編輯促案 ==================== -->
+    <div x-show="showPromoModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+        <div @click.outside="showPromoModal = false" class="bg-white rounded-2xl shadow-xl w-full max-w-md max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 sticky top-0 bg-white z-10">
+                <h3 class="font-extrabold text-slate-800" x-text="promoForm.id ? '編輯促案活動' : '新增促案活動'"></h3>
+                <button @click="showPromoModal = false" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form @submit.prevent="savePromo()" class="p-5 space-y-3.5">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">促案名稱 *</label>
+                    <input type="text" x-model="promoForm.title" required placeholder="例如：金牌啤酒歲末促案"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">開始日期 *</label>
+                        <input type="date" x-model="promoForm.startDate" required
+                               class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">結束日期 *</label>
+                        <input type="date" x-model="promoForm.endDate" required
+                               class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">活動品項 *</label>
+                    <input type="text" x-model="promoForm.items" required placeholder="例如：金牌台灣啤酒 330ml 罐裝"
+                           class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                </div>
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-semibold text-slate-600">促案門檻與優惠</label>
+                        <button type="button" @click="promoForm.tiers.push({ condition: '', reward: '' })" class="text-xs font-bold text-emerald-600 hover:text-emerald-700">
+                            <i class="fa-solid fa-plus mr-1"></i>新增一組
+                        </button>
+                    </div>
+                    <template x-for="(tier, idx) in promoForm.tiers" :key="idx">
+                        <div class="flex gap-2 items-center">
+                            <input type="text" x-model="tier.condition" placeholder="如：2箱" class="w-2/5 px-3 py-2 rounded-xl border border-slate-200 text-xs">
+                            <input type="text" x-model="tier.reward" placeholder="如：折扣1.2%" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs">
+                            <button type="button" @click="promoForm.tiers.splice(idx, 1)" x-show="promoForm.tiers.length > 1" class="text-red-500 px-1.5"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                    </template>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">備註</label>
+                    <textarea x-model="promoForm.note" rows="2" placeholder="搭贈說明或限制..."
+                              class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"></textarea>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" @click="showPromoModal = false" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">取消</button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm">儲存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ==================== Modal：雲端同步與資料備份 ==================== -->
+    <div x-show="showSyncModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+        <div @click.outside="showSyncModal = false" class="bg-white rounded-2xl shadow-xl w-full max-w-sm">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+                <h3 class="font-extrabold text-slate-800">雲端同步與資料備份</h3>
+                <button @click="showSyncModal = false" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">營業所同步代碼 (Sync ID)</label>
+                    <div class="flex gap-2">
+                        <input type="text" x-model="syncIdInput" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 font-mono text-sm">
+                        <button @click="applySyncId()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold">連線</button>
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-1.5">
+                        狀態：
+                        <span x-show="syncStatus === 'connected'" class="text-emerald-600 font-bold">● 已連線 Firebase 雲端即時同步</span>
+                        <span x-show="syncStatus === 'connecting'" class="text-amber-600 font-bold">● 連線中...</span>
+                        <span x-show="syncStatus === 'offline'" class="text-slate-500 font-bold">● 離線模式（僅存於本機）</span>
+                    </p>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 space-y-2">
+                    <p class="text-xs font-semibold text-slate-600">手動備份 / 還原 (JSON)</p>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button @click="exportBackup()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                            <i class="fa-solid fa-download mr-1"></i>匯出備份
+                        </button>
+                        <label class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition text-center cursor-pointer">
+                            <i class="fa-solid fa-upload mr-1"></i>匯入還原
+                            <input type="file" accept=".json" @change="importBackup($event)" class="hidden">
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== Toast 通知訊息 ==================== -->
+    <div x-show="toast.show" x-cloak
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="opacity-0 translate-y-3"
+         x-transition:enter-end="opacity-100 translate-y-0"
+         x-transition:leave="transition ease-in duration-150"
+         x-transition:leave-start="opacity-100 translate-y-0"
+         x-transition:leave-end="opacity-0 translate-y-3"
+         class="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-[60] px-4 py-2.5 rounded-full shadow-lg text-xs md:text-sm font-bold flex items-center gap-2"
+         :class="toast.type === 'error' ? 'bg-red-600 text-white' : 'bg-slate-900 text-white'">
+        <i class="fa-solid" :class="toast.type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check text-emerald-400'"></i>
+        <span x-text="toast.message"></span>
+    </div>
+
+    <!-- ==================== Firebase 雲端同步模組 (ES Module) ==================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+        // 內建使用者的 Firebase 專案設定 (ttlsales)，並相容預覽環境注入的 __firebase_config
+        const firebaseConfig = (typeof __firebase_config !== 'undefined')
+            ? JSON.parse(__firebase_config)
+            : {
+                apiKey: "AIzaSyCDJVZcqEGTDtxu1Zi3BJ5ZvPGDLfYxcaY",
+                authDomain: "ttlsales.firebaseapp.com",
+                databaseURL: "https://ttlsales-default-rtdb.asia-southeast1.firebasedatabase.app",
+                projectId: "ttlsales",
+                storageBucket: "ttlsales.firebasestorage.app",
+                messagingSenderId: "7402334581",
+                appId: "1:7402334581:web:5c2a28a242bbb457fe8b3c"
+            };
+
+        const appId = (typeof __app_id !== 'undefined') ? __app_id : 'ttl-sales-app';
+        let db = null;
+        let authReady = false;
+        let unsubSnapshot = null;
+
+        async function ensureFirebase() {
+            try {
+                if (!db) {
+                    const app = initializeApp(firebaseConfig);
+                    const auth = getAuth(app);
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+                    db = getFirestore(app);
+                    authReady = true;
+                }
+                return true;
+            } catch (e) {
+                console.warn('Firebase 初始化失敗，切換為離線模式:', e);
+                return false;
+            }
+        }
+
+        window.ttlFirebase = {
+            async subscribe(syncId, onData, onStatus) {
+                onStatus('connecting');
+                const ok = await ensureFirebase();
+                if (!ok || !authReady) {
+                    onStatus('offline');
+                    return;
+                }
+                if (unsubSnapshot) unsubSnapshot();
+                const ref = doc(db, 'artifacts', appId, 'public', 'data', 'ttl_sales', syncId);
+                unsubSnapshot = onSnapshot(ref, (snap) => {
+                    onStatus('connected');
+                    if (snap.exists()) {
+                        onData(snap.data());
+                    }
+                }, (err) => {
+                    console.warn('Firestore 監聽錯誤:', err);
+                    onStatus('offline');
+                });
+            },
+            async save(syncId, payload) {
+                try {
+                    const ok = await ensureFirebase();
+                    if (!ok || !db) return false;
+                    const ref = doc(db, 'artifacts', appId, 'public', 'data', 'ttl_sales', syncId);
+                    await setDoc(ref, { ...payload, updatedAt: Date.now() }, { merge: true });
+                    return true;
+                } catch (e) {
+                    console.warn('Firestore 寫入失敗:', e);
+                    return false;
+                }
+            }
+        };
+    </script>
+
+    <!-- ==================== 主應用程式邏輯 (Alpine.js) ==================== -->
+    <script>
+        function ttlApp() {
+            const defaultCategories = ['啤酒', '米酒', '香菸', '高粱酒', '紅酒/葡萄酒', '其他'];
+            const defaultThresholds = { '啤酒': 14, '米酒': 30, '香菸': 30, '高粱酒': 60, '紅酒/葡萄酒': 45, '其他': 30 };
+            const defaultProducts = [
+                { id: 'p1', code: 'TTL-B01', name: '台灣啤酒 金牌 330ml', category: '啤酒', wholesale: 29, retail: 35, exchangeDays: 14 },
+                { id: 'p2', code: 'TTL-B02', name: '台灣啤酒 經典 600ml', category: '啤酒', wholesale: 50, retail: 60, exchangeDays: 14 },
+                { id: 'p3', code: 'TTL-M01', name: '紅標料理米酒 600ml', category: '米酒', wholesale: 24, retail: 27, exchangeDays: '' },
+                { id: 'p4', code: 'TTL-C01', name: '長壽尊爵 1號', category: '香菸', wholesale: 92, retail: 100, exchangeDays: 30 },
+                { id: 'p5', code: 'TTL-K01', name: '玉山台灣高粱酒 600ml', category: '高粱酒', wholesale: 280, retail: 320, exchangeDays: '' }
+            ];
+            const defaultStores = [
+                { id: 's1', code: 'S001', name: '順發雜貨店', level: 'A級', contracts: ['S級菸架', '冰箱黃金'], owner: '陳老闆', phone: '037-461234', address: '竹南鎮光復路 88 號' },
+                { id: 's2', code: 'S002', name: '好鄰居超市', level: 'B級', contracts: ['烈酒架', '端架陳列'], owner: '林店長', phone: '037-475678', address: '竹南鎮博愛街 120 號' }
+            ];
+            const defaultPromos = [
+                {
+                    id: 'pr1',
+                    title: '金牌台灣啤酒 歲末衝刺促案',
+                    startDate: '2026-12-01',
+                    endDate: '2027-01-31',
+                    items: '台灣啤酒 金牌 330ml 罐裝',
+                    tiers: [
+                        { condition: '2箱', reward: '折扣 1.2%' },
+                        { condition: '10箱', reward: '折扣 1.8%' },
+                        { condition: '5箱', reward: '搭贈 1手' },
+                        { condition: '15箱', reward: '搭贈 1箱' }
+                    ],
+                    note: '折扣與搭贈擇優計算，詳情依營業所公告為準。'
+                }
+            ];
+
+            return {
+                activeTab: 'alerts',
+                syncId: localStorage.getItem('ttl_sync_id') || 'ttl-default-office',
+                syncIdInput: '',
+                syncStatus: 'connecting',
+
+                categories: [...defaultCategories],
+                thresholds: { ...defaultThresholds },
+                products: [...defaultProducts],
+                stores: [...defaultStores],
+                inventory: [],
+                promos: [...defaultPromos],
+
+                // 搜尋與篩選狀態
+                alertFilter: 'action', // action | expired | warning | safe
+                invSearch: '',
+                invCategoryFilter: '',
+                priceSearch: '',
+                priceCategoryFilter: '',
+                promoSearch: '',
+                promoStatusFilter: '',
+                storeSearch: '',
+
+                // Modal 開關
+                showInvModal: false,
+                showProdModal: false,
+                showCategoryModal: false,
+                showThresholdModal: false,
+                showStoreModal: false,
+                showPromoModal: false,
+                showSyncModal: false,
+
+                // 表單物件
+                invForm: { id: null, storeName: '', category: '', productName: '', batchNo: '', expiryDate: '', qty: 1, unit: '罐', note: '' },
+                prodForm: { id: null, code: '', name: '', category: '啤酒', wholesale: 0, retail: 0, exchangeDays: '' },
+                storeForm: { id: null, code: '', name: '', level: '', contracts: [], owner: '', phone: '', address: '' },
+                contractOptions: ['S級菸架', 'A級菸架', '烈酒架', '落地陳列', '冰箱黃金', '端架陳列'],
+                customContractInput: '',
+                promoForm: { id: null, title: '', startDate: '', endDate: '', items: '', tiers: [{ condition: '', reward: '' }], note: '' },
+                newCategoryName: '',
+
+                // Toast
+                toast: { show: false, message: '', type: 'success', timer: null },
+
+                initApp() {
+                    this.syncIdInput = this.syncId;
+                    this.loadLocal();
+                    // 等模組載入後連線 Firebase
+                    const tryConnect = () => {
+                        if (window.ttlFirebase) {
+                            this.connectFirebase();
+                        } else {
+                            setTimeout(tryConnect, 150);
+                        }
+                    };
+                    tryConnect();
+                },
+
+                storageKey() {
+                    return 'ttl_sales_data_' + this.syncId;
+                },
+
+                loadLocal() {
+                    try {
+                        const raw = localStorage.getItem(this.storageKey());
+                        if (raw) {
+                            const data = JSON.parse(raw);
+                            this.applyData(data);
+                        }
+                    } catch (e) {
+                        console.warn('讀取本機資料失敗:', e);
+                    }
+                },
+
+                applyData(data) {
+                    if (!data) return;
+                    if (Array.isArray(data.categories) && data.categories.length) this.categories = data.categories;
+                    if (data.thresholds && typeof data.thresholds === 'object') this.thresholds = data.thresholds;
+                    if (Array.isArray(data.products)) this.products = data.products;
+                    if (Array.isArray(data.stores)) this.stores = data.stores;
+                    if (Array.isArray(data.inventory)) this.inventory = data.inventory;
+                    if (Array.isArray(data.promos)) this.promos = data.promos;
+                },
+
+                getPayload() {
+                    return {
+                        categories: this.categories,
+                        thresholds: this.thresholds,
+                        products: this.products,
+                        stores: this.stores,
+                        inventory: this.inventory,
+                        promos: this.promos
+                    };
+                },
+
+                async persistData(msg = '已儲存') {
+                    const payload = this.getPayload();
+                    try {
+                        localStorage.setItem(this.storageKey(), JSON.stringify(payload));
+                    } catch (e) {
+                        this.showToast('瀏覽器儲存空間受限，請使用雲端同步或匯出備份', 'error');
+                    }
+                    if (window.ttlFirebase) {
+                        window.ttlFirebase.save(this.syncId, payload);
+                    }
+                    if (msg) this.showToast(msg);
+                },
+
+                connectFirebase() {
+                    if (!window.ttlFirebase) return;
+                    window.ttlFirebase.subscribe(
+                        this.syncId,
+                        (data) => {
+                            this.applyData(data);
+                            try {
+                                localStorage.setItem(this.storageKey(), JSON.stringify(this.getPayload()));
+                            } catch (e) {}
+                        },
+                        (status) => { this.syncStatus = status; }
+                    );
+                },
+
+                applySyncId() {
+                    const id = (this.syncIdInput || '').trim();
+                    if (!id) return;
+                    this.syncId = id;
+                    localStorage.setItem('ttl_sync_id', id);
+                    this.loadLocal();
+                    this.connectFirebase();
+                    this.showSyncModal = false;
+                    this.showToast('已切換同步代碼：' + id);
+                },
+
+                showToast(message, type = 'success') {
+                    if (this.toast.timer) clearTimeout(this.toast.timer);
+                    this.toast.message = message;
+                    this.toast.type = type;
+                    this.toast.show = true;
+                    this.toast.timer = setTimeout(() => { this.toast.show = false; }, 2400);
+                },
+
+                // 日期與效期計算
+                getDaysLeft(expiryDate) {
+                    if (!expiryDate) return 9999;
+                    const now = new Date();
+                    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                    const parts = expiryDate.split('-');
+                    if (parts.length !== 3) return 9999;
+                    const target = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+                    return Math.round((target - today) / 86400000);
+                },
+
+                getProductThreshold(prod) {
+                    if (prod && prod.exchangeDays !== '' && prod.exchangeDays !== null && prod.exchangeDays !== undefined) {
+                        return Number(prod.exchangeDays);
+                    }
+                    const cat = prod ? prod.category : '';
+                    const val = this.thresholds[cat];
+                    return (val !== '' && val !== null && val !== undefined) ? Number(val) : 30;
+                },
+
+                getItemThreshold(item) {
+                    const prod = this.products.find(p => p.name === item.productName);
+                    if (prod && prod.exchangeDays !== '' && prod.exchangeDays !== null && prod.exchangeDays !== undefined) {
+                        return Number(prod.exchangeDays);
+                    }
+                    const val = this.thresholds[item.category];
+                    return (val !== '' && val !== null && val !== undefined) ? Number(val) : 30;
+                },
+
+                getStoreCode(storeName) {
+                    const s = this.stores.find(st => st.name === storeName);
+                    return s ? (s.code || '') : '';
+                },
+
+                getProductCode(productName) {
+                    const p = this.products.find(pr => pr.name === productName);
+                    return p ? (p.code || '') : '';
+                },
+
+                countStoreInventory(storeName) {
+                    return this.inventory.filter(i => i.storeName === storeName).length;
+                },
+
+                // 計算屬性
+                get enrichedInventory() {
+                    return this.inventory.map(item => {
+                        const daysLeft = this.getDaysLeft(item.expiryDate);
+                        const threshold = this.getItemThreshold(item);
+                        let status = 'safe';
+                        if (daysLeft < 0) status = 'expired';
+                        else if (daysLeft <= threshold) status = 'warning';
+                        return { ...item, _daysLeft: daysLeft, _threshold: threshold, _status: status };
+                    }).sort((a, b) => a._daysLeft - b._daysLeft);
+                },
+
+                get expiredCount() { return this.enrichedInventory.filter(i => i._status === 'expired').length; },
+                get warningCount() { return this.enrichedInventory.filter(i => i._status === 'warning').length; },
+                get safeCount() { return this.enrichedInventory.filter(i => i._status === 'safe').length; },
+
+                toggleAlertFilter(target) {
+                    this.alertFilter = (this.alertFilter === target) ? 'action' : target;
+                },
+
+                get filteredAlertItems() {
+                    if (this.alertFilter === 'action') {
+                        return this.enrichedInventory.filter(i => i._status === 'expired' || i._status === 'warning');
+                    }
+                    return this.enrichedInventory.filter(i => i._status === this.alertFilter);
+                },
+
+                get filteredInventory() {
+                    const q = (this.invSearch || '').trim().toLowerCase();
+                    return this.enrichedInventory.filter(i => {
+                        if (this.invCategoryFilter && i.category !== this.invCategoryFilter) return false;
+                        if (!q) return true;
+                        const sCode = this.getStoreCode(i.storeName);
+                        const pCode = this.getProductCode(i.productName);
+                        return [i.storeName, sCode, i.productName, pCode, i.category, i.batchNo, i.note]
+                            .some(v => (v || '').toLowerCase().includes(q));
+                    });
+                },
+
+                get filteredProducts() {
+                    const q = (this.priceSearch || '').trim().toLowerCase();
+                    return this.products.filter(p => {
+                        if (this.priceCategoryFilter && p.category !== this.priceCategoryFilter) return false;
+                        if (!q) return true;
+                        return [p.name, p.code, p.category].some(v => (v || '').toLowerCase().includes(q));
+                    });
+                },
+
+                get productsFilteredForForm() {
+                    if (!this.invForm.category) return this.products;
+                    return this.products.filter(p => p.category === this.invForm.category);
+                },
+
+                get filteredStores() {
+                    const q = (this.storeSearch || '').trim().toLowerCase();
+                    return this.stores.filter(s => {
+                        if (!q) return true;
+                        const contractText = (s.contracts || []).join(' ');
+                        return [s.name, s.code, s.level, contractText, s.owner, s.address, s.phone]
+                            .some(v => (v || '').toLowerCase().includes(q));
+                    });
+                },
+
+                getPromoStatus(promo) {
+                    const now = new Date();
+                    const today = now.toISOString().slice(0, 10);
+                    if (promo.startDate && today < promo.startDate) return 'upcoming';
+                    if (promo.endDate && today > promo.endDate) return 'ended';
+                    return 'active';
+                },
+
+                get filteredPromos() {
+                    const q = (this.promoSearch || '').trim().toLowerCase();
+                    return this.promos.filter(pr => {
+                        const st = this.getPromoStatus(pr);
+                        if (this.promoStatusFilter && st !== this.promoStatusFilter) return false;
+                        if (!q) return true;
+                        const tierText = (pr.tiers || []).map(t => (t.condition || '') + ' ' + (t.reward || '')).join(' ');
+                        return [pr.title, pr.items, tierText, pr.note].some(v => (v || '').toLowerCase().includes(q));
+                    });
+                },
+
+                // CRUD：庫存
+                openInvModal(item = null) {
+                    if (item) {
+                        this.invForm = {
+                            id: item.id,
+                            storeName: item.storeName || '',
+                            category: item.category || '',
+                            productName: item.productName || '',
+                            batchNo: item.batchNo || '',
+                            expiryDate: item.expiryDate || '',
+                            qty: item.qty ?? 1,
+                            unit: item.unit || '罐',
+                            note: item.note || ''
+                        };
+                    } else {
+                        this.invForm = { id: null, storeName: '', category: '', productName: '', batchNo: '', expiryDate: '', qty: 1, unit: '罐', note: '' };
+                    }
+                    this.showInvModal = true;
+                },
+                autoFillCategoryFromProduct() {
+                    const prod = this.products.find(p => p.name === this.invForm.productName);
+                    if (prod) this.invForm.category = prod.category;
+                },
+                saveInventory() {
+                    const f = this.invForm;
+                    if (!f.category) {
+                        const prod = this.products.find(p => p.name === f.productName);
+                        f.category = prod ? prod.category : (this.categories[0] || '其他');
+                    }
+                    // 若店家不存在則自動建立
+                    if (f.storeName && !this.stores.some(s => s.name === f.storeName)) {
+                        this.stores.push({ id: 's_' + Date.now(), code: '', name: f.storeName, level: '', contracts: [], owner: '', phone: '', address: '' });
+                    }
+                    if (f.id) {
+                        const idx = this.inventory.findIndex(i => i.id === f.id);
+                        if (idx !== -1) this.inventory[idx] = { ...f };
+                    } else {
+                        this.inventory.push({ ...f, id: 'inv_' + Date.now() });
+                    }
+                    this.showInvModal = false;
+                    this.persistData(f.id ? '已更新庫存紀錄' : '已新增庫存紀錄');
+                },
+                deleteInventory(id) {
+                    this.inventory = this.inventory.filter(i => i.id !== id);
+                    this.persistData('已刪除庫存紀錄');
+                },
+                quickAddToInventory(prod) {
+                    this.invForm = {
+                        id: null, storeName: '', category: prod.category, productName: prod.name,
+                        batchNo: '', expiryDate: '', qty: 1, unit: '罐', note: ''
+                    };
+                    this.showInvModal = true;
+                },
+
+                // CRUD：產品
+                openProdModal(prod = null) {
+                    if (prod) {
+                        this.prodForm = { ...prod };
+                    } else {
+                        this.prodForm = { id: null, code: '', name: '', category: this.categories[0] || '啤酒', wholesale: 0, retail: 0, exchangeDays: '' };
+                    }
+                    this.showProdModal = true;
+                },
+                saveProduct() {
+                    const f = this.prodForm;
+                    const normalizedDays = (f.exchangeDays === '' || f.exchangeDays === null || f.exchangeDays === undefined)
+                        ? '' : Number(f.exchangeDays);
+                    const record = { ...f, exchangeDays: normalizedDays };
+                    if (f.id) {
+                        const idx = this.products.findIndex(p => p.id === f.id);
+                        if (idx !== -1) this.products[idx] = record;
+                    } else {
+                        this.products.push({ ...record, id: 'p_' + Date.now() });
+                    }
+                    this.showProdModal = false;
+                    this.persistData(f.id ? '已更新產品資料' : '已新增產品資料');
+                },
+                deleteProduct(id) {
+                    this.products = this.products.filter(p => p.id !== id);
+                    this.persistData('已刪除產品');
+                },
+
+                // CRUD：產品種類
+                addCategory() {
+                    const name = (this.newCategoryName || '').trim();
+                    if (!name) return;
+                    if (this.categories.includes(name)) {
+                        this.showToast('該種類已存在', 'error');
+                        return;
+                    }
+                    this.categories.push(name);
+                    if (this.thresholds[name] === undefined) this.thresholds[name] = 30;
+                    this.newCategoryName = '';
+                    this.persistData('已新增產品種類');
+                },
+                deleteCategory(cat) {
+                    if (this.categories.length <= 1) return;
+                    this.categories = this.categories.filter(c => c !== cat);
+                    this.persistData('已移除產品種類');
+                },
+
+                // CRUD：店家
+                toggleStoreContract(item) {
+                    const idx = this.storeForm.contracts.indexOf(item);
+                    if (idx !== -1) this.storeForm.contracts.splice(idx, 1);
+                    else this.storeForm.contracts.push(item);
+                },
+                addCustomContract() {
+                    const val = (this.customContractInput || '').trim();
+                    if (!val) return;
+                    if (!this.storeForm.contracts.includes(val)) this.storeForm.contracts.push(val);
+                    this.customContractInput = '';
+                },
+                openStoreModal(store = null) {
+                    this.customContractInput = '';
+                    if (store) {
+                        this.storeForm = {
+                            owner: '',
+                            level: '',
+                            ...store,
+                            contracts: Array.isArray(store.contracts) ? [...store.contracts] : []
+                        };
+                    } else {
+                        this.storeForm = { id: null, code: '', name: '', level: '', contracts: [], owner: '', phone: '', address: '' };
+                    }
+                    this.showStoreModal = true;
+                },
+                saveStore() {
+                    const f = this.storeForm;
+                    if (f.id) {
+                        const idx = this.stores.findIndex(s => s.id === f.id);
+                        if (idx !== -1) this.stores[idx] = { ...f, contracts: [...f.contracts] };
+                    } else {
+                        this.stores.push({ ...f, id: 's_' + Date.now(), contracts: [...f.contracts] });
+                    }
+                    this.showStoreModal = false;
+                    this.persistData(f.id ? '已更新店家資料' : '已新增店家');
+                },
+                deleteStore(id) {
+                    this.stores = this.stores.filter(s => s.id !== id);
+                    this.persistData('已刪除店家');
+                },
+
+                // CRUD：促案
+                openPromoModal(promo = null) {
+                    if (promo) {
+                        this.promoForm = {
+                            ...promo,
+                            tiers: Array.isArray(promo.tiers) && promo.tiers.length
+                                ? promo.tiers.map(t => ({ ...t }))
+                                : [{ condition: '', reward: '' }]
+                        };
+                    } else {
+                        this.promoForm = { id: null, title: '', startDate: '', endDate: '', items: '', tiers: [{ condition: '', reward: '' }], note: '' };
+                    }
+                    this.showPromoModal = true;
+                },
+                savePromo() {
+                    const f = this.promoForm;
+                    const cleanTiers = (f.tiers || []).filter(t => (t.condition || '').trim() || (t.reward || '').trim());
+                    const record = { ...f, tiers: cleanTiers };
+                    if (f.id) {
+                        const idx = this.promos.findIndex(p => p.id === f.id);
+                        if (idx !== -1) this.promos[idx] = record;
+                    } else {
+                        this.promos.push({ ...record, id: 'pr_' + Date.now() });
+                    }
+                    this.showPromoModal = false;
+                    this.persistData(f.id ? '已更新促案活動' : '已新增促案活動');
+                },
+                deletePromo(id) {
+                    this.promos = this.promos.filter(p => p.id !== id);
+                    this.persistData('已刪除促案');
+                },
+
+                // 匯出與匯入 JSON 備份
+                exportBackup() {
+                    const blob = new Blob([JSON.stringify(this.getPayload(), null, 2)], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `ttl_sales_backup_${new Date().toISOString().slice(0, 10)}.json`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    this.showToast('已下載 JSON 備份檔');
+                },
+                importBackup(event) {
+                    const file = event.target.files[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        try {
+                            const data = JSON.parse(e.target.result);
+                            this.applyData(data);
+                            this.persistData('已匯入並還原備份資料');
+                            this.showSyncModal = false;
+                        } catch (err) {
+                            this.showToast('備份檔格式錯誤', 'error');
+                        }
+                    };
+                    reader.readAsText(file);
+                    event.target.value = '';
+                }
+            };
+        }
+    </script>
+</body>
+</html>
