@@ -64,7 +64,7 @@
                         <i class="fa-solid fa-wine-bottle"></i>
                     </div>
                     <div>
-                        <h1 class="font-extrabold text-base md:text-lg tracking-tight leading-tight">台酒訪銷助手</h1>
+                        <h1 class="font-extrabold text-base md:text-lg tracking-tight leading-tight">台酒訪銷員助手</h1>
                         <p class="text-[11px] text-emerald-200 font-medium hidden sm:block">TTL Sales Go · 雲端同步版</p>
                     </div>
                 </div>
@@ -490,8 +490,12 @@
                             </p>
 
                             <div class="bg-slate-50 rounded-xl p-3 border border-slate-100 mb-3">
-                                <span class="text-[10px] font-bold text-slate-400 uppercase block mb-1">活動品項</span>
-                                <p class="text-sm font-semibold text-slate-800" x-text="promo.items"></p>
+                                <span class="text-[10px] font-bold text-slate-400 uppercase block mb-1.5">活動品項</span>
+                                <div class="flex flex-wrap gap-1.5">
+                                    <template x-for="(itemName, idx) in getPromoItemsList(promo)" :key="idx">
+                                        <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-800 shadow-sm" x-text="itemName"></span>
+                                    </template>
+                                </div>
                             </div>
 
                             <div class="space-y-1.5 mb-3">
@@ -930,6 +934,26 @@
                 </div>
                 <div class="space-y-2">
                     <div class="flex items-center justify-between">
+                        <label class="text-xs font-semibold text-slate-600">活動品項</label>
+                        <button type="button" @click="promoForm.itemsList.push('')" class="text-xs font-bold text-emerald-600 hover:text-emerald-700">
+                            <i class="fa-solid fa-plus mr-1"></i>新增一組
+                        </button>
+                    </div>
+                    <datalist id="promoProductOptionsList">
+                        <template x-for="p in products" :key="p.id">
+                            <option :value="p.name" x-text="(p.code ? '[' + p.code + '] ' : '') + p.name"></option>
+                        </template>
+                    </datalist>
+                    <template x-for="(itemName, idx) in promoForm.itemsList" :key="idx">
+                        <div class="flex gap-2 items-center">
+                            <input type="text" list="promoProductOptionsList" x-model="promoForm.itemsList[idx]" placeholder="選擇或輸入活動品項..."
+                                   class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            <button type="button" @click="promoForm.itemsList.splice(idx, 1)" x-show="promoForm.itemsList.length > 1" class="text-red-500 px-1.5"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                    </template>
+                </div>
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
                         <label class="text-xs font-semibold text-slate-600">促案門檻與優惠</label>
                         <button type="button" @click="promoForm.tiers.push({ condition: '', reward: '' })" class="text-xs font-bold text-emerald-600 hover:text-emerald-700">
                             <i class="fa-solid fa-plus mr-1"></i>新增一組
@@ -1176,7 +1200,7 @@
                 storeForm: { id: null, code: '', name: '', level: '', contracts: [], owner: '', phone: '', address: '' },
                 contractOptions: ['S級菸架', 'A級菸架', '烈酒架', '落地陳列', '冰箱黃金', '端架陳列'],
                 customContractInput: '',
-                promoForm: { id: null, title: '', startDate: '', endDate: '', items: '', tiers: [{ condition: '', reward: '' }], note: '' },
+                promoForm: { id: null, title: '', startDate: '', endDate: '', items: '', itemsList: [''], tiers: [{ condition: '', reward: '' }], note: '' },
                 newCategoryName: '',
 
                 // Toast
@@ -1418,14 +1442,25 @@
                     return 'active';
                 },
 
+                getPromoItemsList(promo) {
+                    if (Array.isArray(promo.itemsList) && promo.itemsList.length) {
+                        return promo.itemsList.filter(i => (i || '').trim());
+                    }
+                    if (typeof promo.items === 'string' && promo.items.trim()) {
+                        return promo.items.split(/[、,，\n]/).map(s => s.trim()).filter(Boolean);
+                    }
+                    return [];
+                },
+
                 get filteredPromos() {
                     const q = (this.promoSearch || '').trim().toLowerCase();
                     return this.promos.filter(pr => {
                         const st = this.getPromoStatus(pr);
                         if (this.promoStatusFilter && st !== this.promoStatusFilter) return false;
                         if (!q) return true;
+                        const itemsText = this.getPromoItemsList(pr).join(' ');
                         const tierText = (pr.tiers || []).map(t => (t.condition || '') + ' ' + (t.reward || '')).join(' ');
-                        return [pr.title, pr.items, tierText, pr.note].some(v => (v || '').toLowerCase().includes(q));
+                        return [pr.title, itemsText, pr.items, tierText, pr.note].some(v => (v || '').toLowerCase().includes(q));
                     });
                 },
 
@@ -1575,21 +1610,24 @@
                 // CRUD：促案
                 openPromoModal(promo = null) {
                     if (promo) {
+                        const itemsArr = this.getPromoItemsList(promo);
                         this.promoForm = {
                             ...promo,
+                            itemsList: itemsArr.length ? itemsArr : [''],
                             tiers: Array.isArray(promo.tiers) && promo.tiers.length
                                 ? promo.tiers.map(t => ({ ...t }))
                                 : [{ condition: '', reward: '' }]
                         };
                     } else {
-                        this.promoForm = { id: null, title: '', startDate: '', endDate: '', items: '', tiers: [{ condition: '', reward: '' }], note: '' };
+                        this.promoForm = { id: null, title: '', startDate: '', endDate: '', items: '', itemsList: [''], tiers: [{ condition: '', reward: '' }], note: '' };
                     }
                     this.showPromoModal = true;
                 },
                 savePromo() {
                     const f = this.promoForm;
+                    const cleanItems = (f.itemsList || []).map(s => (s || '').trim()).filter(Boolean);
                     const cleanTiers = (f.tiers || []).filter(t => (t.condition || '').trim() || (t.reward || '').trim());
-                    const record = { ...f, tiers: cleanTiers };
+                    const record = { ...f, itemsList: cleanItems, items: cleanItems.join('、'), tiers: cleanTiers };
                     if (f.id) {
                         const idx = this.promos.findIndex(p => p.id === f.id);
                         if (idx !== -1) this.promos[idx] = record;
