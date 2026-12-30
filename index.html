@@ -1168,7 +1168,7 @@
                             </button>
                         </div>
                         <datalist id="ttlStoreProductList">
-                            <template x-for="p in products" :key="p.id">
+                            <template x-for="p in products.filter(prod => prod.category === '啤酒')" :key="p.id">
                                 <option :value="p.name"></option>
                             </template>
                         </datalist>
