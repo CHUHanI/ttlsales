@@ -1193,9 +1193,14 @@
                                 <i class="fa-solid fa-plus mr-1"></i>新增一筆
                             </button>
                         </div>
+                        <datalist id="competitorHistoryList">
+                            <template x-for="name in competitorHistoryNames" :key="name">
+                                <option :value="name"></option>
+                            </template>
+                        </datalist>
                         <template x-for="(item, idx) in storeForm.competitorItems" :key="idx">
                             <div class="flex gap-1.5 items-center">
-                                <input type="text" x-model="item.name" placeholder="競品商品名稱"
+                                <input type="text" list="competitorHistoryList" x-model="item.name" placeholder="競品商品名稱"
                                        class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-xs focus:ring-2 focus:ring-rose-400 focus:outline-none">
                                 <input type="number" min="0" x-model="item.costPrice" placeholder="進價"
                                        class="w-16 px-2 py-1.5 rounded-lg border border-rose-200 bg-white text-xs focus:ring-2 focus:ring-rose-400 focus:outline-none">
@@ -1898,12 +1903,17 @@
                     });
                 },
 
-                getPromoStatus(promo) {
-                    const now = new Date();
-                    const today = now.toISOString().slice(0, 10);
-                    if (promo.startDate && today < promo.startDate) return 'upcoming';
-                    if (promo.endDate && today > promo.endDate) return 'ended';
-                    return 'active';
+                get competitorHistoryNames() {
+                    const nameSet = new Set();
+                    this.stores.forEach(s => {
+                        if (Array.isArray(s.competitorItems)) {
+                            s.competitorItems.forEach(item => {
+                                const n = (item && item.name ? String(item.name) : '').trim();
+                                if (n) nameSet.add(n);
+                            });
+                        }
+                    });
+                    return Array.from(nameSet).sort((a, b) => a.localeCompare(b, 'zh-Hant'));
                 },
 
                 getPromoItemsList(promo) {
