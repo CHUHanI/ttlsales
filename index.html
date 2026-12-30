@@ -75,11 +75,11 @@
                             :class="activeTab === 'alerts' ? 'bg-white/20 text-white shadow-inner' : 'text-emerald-100 hover:bg-white/10 hover:text-white'"
                             class="flex flex-col items-center justify-center min-w-[78px] px-3 py-1.5 rounded-xl transition whitespace-nowrap">
                         <span class="relative text-base leading-none mb-1">
-                            <i class="fa-solid fa-bell"></i>
+                            <i class="fa-solid fa-gauge-high"></i>
                             <span x-show="expiredCount > 0" class="absolute -top-1 -right-2 w-2.5 h-2.5 rounded-full bg-red-500 ring-2 ring-emerald-800"></span>
-                            <span x-show="expiredCount === 0 && warningCount > 0" class="absolute -top-1 -right-2 w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-emerald-800"></span>
+                            <span x-show="expiredCount === 0 && (warningCount > 0 || beerNearTierStores.length > 0)" class="absolute -top-1 -right-2 w-2.5 h-2.5 rounded-full bg-amber-400 ring-2 ring-emerald-800"></span>
                         </span>
-                        <span class="text-xs font-semibold leading-none">即期警示</span>
+                        <span class="text-xs font-semibold leading-none">戰情室</span>
                     </button>
 
                     <button @click="activeTab = 'inventory'"
@@ -113,17 +113,16 @@
 
                 <!-- 右側同步狀態按鈕 -->
                 <div class="flex items-center gap-2 shrink-0">
-                    <button @click="showSyncModal = true"
-                            class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 text-xs font-semibold transition">
-                        <span class="w-2.5 h-2.5 rounded-full shrink-0"
+                    <button @click="syncIdInput = syncId; showSyncModal = true"
+                            class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 text-xs font-bold transition">
+                        <span class="w-2 h-2 rounded-full"
                               :class="{
-                                  'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]': syncStatus === 'connected',
+                                  'bg-emerald-300 shadow-[0_0_8px_#6ee7b7]': syncStatus === 'connected',
                                   'bg-amber-300 animate-pulse': syncStatus === 'connecting',
                                   'bg-slate-300': syncStatus === 'offline'
                               }"></span>
-                        <span class="hidden sm:inline max-w-[130px] truncate" x-text="syncId"></span>
+                        <span class="hidden sm:inline font-mono" x-text="syncId"></span>
                         <span class="sm:hidden">同步</span>
-                        <i class="fa-solid fa-gear text-emerald-200 text-[11px]"></i>
                     </button>
                 </div>
             </div>
@@ -131,10 +130,35 @@
     </header>
 
     <!-- 主內容區 -->
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 md:py-7">
-
-        <!-- ==================== 分頁 1：即期警示儀表板 ==================== -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 md:py-6">
+        <!-- ==================== 分頁 1：訪銷戰情室 (效期警示 + 購貨催購) ==================== -->
         <section x-show="activeTab === 'alerts'" x-cloak class="space-y-5">
+            <!-- 戰情室雙區切換膠囊 -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="inline-flex p-1 rounded-2xl bg-white/90 border border-slate-200 shadow-sm">
+                    <button type="button" @click="warRoomView = 'expiry'"
+                            :class="warRoomView === 'expiry' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'"
+                            class="px-4 py-2 rounded-xl text-xs md:text-sm font-bold transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-clock-rotate-left"></i>
+                        <span>效期警示</span>
+                        <span x-show="expiredCount + warningCount > 0"
+                              :class="warRoomView === 'expiry' ? 'bg-white/25 text-white' : 'bg-red-100 text-red-700'"
+                              class="px-1.5 py-0.5 rounded-full text-[10px] font-black" x-text="expiredCount + warningCount"></span>
+                    </button>
+                    <button type="button" @click="warRoomView = 'orders'"
+                            :class="warRoomView === 'orders' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'"
+                            class="px-4 py-2 rounded-xl text-xs md:text-sm font-bold transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-fire"></i>
+                        <span>購貨催購</span>
+                        <span x-show="beerNearTierStores.length + cigPendingStores.length > 0"
+                              :class="warRoomView === 'orders' ? 'bg-white/25 text-white' : 'bg-amber-100 text-amber-800'"
+                              class="px-1.5 py-0.5 rounded-full text-[10px] font-black" x-text="beerNearTierStores.length + cigPendingStores.length"></span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 子畫面 A：效期警示 -->
+            <div x-show="warRoomView === 'expiry'" class="space-y-5">
             <!-- 狀態 KPI 卡片 (可點擊切換篩選，再點一次回到全部) -->
             <div class="grid grid-cols-3 gap-3 md:gap-5">
                 <!-- 已過期 -->
@@ -283,78 +307,206 @@
                     </div>
                 </template>
             </div>
+            </div>
+
+            <!-- 子畫面 B：購貨催購提醒 -->
+            <div x-show="warRoomView === 'orders'" class="space-y-5">
+                <!-- 啤酒近檻門檻設定與摘要 -->
+                <div class="grid grid-cols-2 gap-3 md:gap-5">
+                    <div class="rounded-2xl p-4 bg-white/95 border border-amber-200 shadow-sm">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs md:text-sm font-bold text-amber-800"><i class="fa-solid fa-beer-mug-empty mr-1.5"></i>啤酒近檻店家</span>
+                            <span class="text-2xl md:text-3xl font-black text-amber-600" x-text="beerNearTierStores.length"></span>
+                        </div>
+                        <div class="flex items-center gap-1.5 text-[11px] text-slate-500 mt-1">
+                            <span>提醒門檻：還差 ≤ $</span>
+                            <input type="number" min="100" step="500" x-model.number="beerAlertThreshold"
+                                   class="w-20 px-1.5 py-0.5 rounded-lg border border-amber-200 bg-amber-50/50 text-amber-900 font-bold text-right focus:outline-none focus:ring-2 focus:ring-amber-400">
+                        </div>
+                    </div>
+                    <div class="rounded-2xl p-4 bg-white/95 border border-sky-200 shadow-sm">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-xs md:text-sm font-bold text-sky-800"><i class="fa-solid fa-smoking mr-1.5"></i>香菸未達標店家</span>
+                            <span class="text-2xl md:text-3xl font-black text-sky-600" x-text="cigPendingStores.length"></span>
+                        </div>
+                        <p class="text-[11px] text-slate-500 mt-1.5">尚差條數 &gt; 0 或高價菸門檻為「否」</p>
+                    </div>
+                </div>
+
+                <!-- 啤酒近檻名單 -->
+                <div class="space-y-3">
+                    <h3 class="text-base font-extrabold text-slate-800 flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center text-xs"><i class="fa-solid fa-beer-mug-empty"></i></span>
+                        啤酒衝檻優先催購名單
+                    </h3>
+                    <div x-show="beerNearTierStores.length === 0" class="bg-white/90 rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500">
+                        目前沒有距離下一檻 3 萬元倍數 ≤ $<span x-text="formatCurrency(beerAlertThreshold)"></span> 的店家。
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                        <template x-for="store in beerNearTierStores" :key="'beer_' + store.id">
+                            <div class="card-elevate rounded-2xl bg-white/95 border border-amber-200 shadow-sm p-4 flex flex-col justify-between">
+                                <div>
+                                    <div class="flex items-start justify-between gap-2 mb-2">
+                                        <div>
+                                            <span x-show="store.code" class="inline-block px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[10px] font-bold mr-1" x-text="store.code"></span>
+                                            <span class="font-extrabold text-slate-800 text-sm" x-text="store.name"></span>
+                                        </div>
+                                        <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-black shrink-0"
+                                              x-text="'差 $' + formatCurrency(getBeerNextTierDiff(store.beerDiscountedPurchase))"></span>
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-2 text-xs bg-amber-50/60 rounded-xl p-2.5 border border-amber-100">
+                                        <div>
+                                            <span class="text-slate-400 block text-[10px]">總購貨額</span>
+                                            <span class="font-bold text-slate-700" x-text="'$' + formatCurrency(store.beerTotalPurchase)"></span>
+                                        </div>
+                                        <div>
+                                            <span class="text-slate-400 block text-[10px]">扣折扣額</span>
+                                            <span class="font-bold text-amber-800" x-text="'$' + formatCurrency(store.beerDiscountedPurchase)"></span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="flex justify-end mt-3 pt-2 border-t border-slate-100">
+                                    <button @click="openStoreModal(store)" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold transition">
+                                        <i class="fa-solid fa-pen mr-1"></i>更新訂貨
+                                    </button>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
+                <!-- 香菸未達標名單 -->
+                <div class="space-y-3">
+                    <h3 class="text-base font-extrabold text-slate-800 flex items-center gap-2">
+                        <span class="w-7 h-7 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center text-xs"><i class="fa-solid fa-smoking"></i></span>
+                        香菸目標未達標 / 高價菸提醒名單
+                    </h3>
+                    <div x-show="cigPendingStores.length === 0" class="bg-white/90 rounded-2xl border border-slate-200 p-6 text-center text-xs text-slate-500">
+                        目前所有已設定目標的店家皆已達標。
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                        <template x-for="store in cigPendingStores" :key="'cig_' + store.id">
+                            <div class="card-elevate rounded-2xl bg-white/95 border border-sky-200 shadow-sm p-4 flex flex-col justify-between">
+                                <div>
+                                    <div class="flex items-start justify-between gap-2 mb-2">
+                                        <div>
+                                            <span x-show="store.code" class="inline-block px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[10px] font-bold mr-1" x-text="store.code"></span>
+                                            <span class="font-extrabold text-slate-800 text-sm" x-text="store.name"></span>
+                                        </div>
+                                        <span class="px-2 py-0.5 rounded-full text-[11px] font-black shrink-0"
+                                              :class="getCigDiff(store.cigTarget, store.cigPurchased) > 0 ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'"
+                                              x-text="getCigDiff(store.cigTarget, store.cigPurchased) > 0 ? '尚差 ' + getCigDiff(store.cigTarget, store.cigPurchased) + ' 條' : '條數已達標'"></span>
+                                    </div>
+                                    <div class="flex items-center justify-between text-xs bg-sky-50/60 rounded-xl p-2.5 border border-sky-100">
+                                        <span class="font-semibold text-slate-700" x-text="'目標 ' + (store.cigTarget || 0) + ' / 已購 ' + (store.cigPurchased || 0) + ' 條'"></span>
+                                        <span class="px-1.5 py-0.5 rounded text-[10px] font-bold"
+                                              :class="store.cigHighPriceThreshold === '是' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'"
+                                              x-text="'高價菸：' + (store.cigHighPriceThreshold || '否')"></span>
+                                    </div>
+                                </div>
+                                <div class="flex justify-end mt-3 pt-2 border-t border-slate-100">
+                                    <button @click="openStoreModal(store)" class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-bold transition">
+                                        <i class="fa-solid fa-pen mr-1"></i>更新訂貨
+                                    </button>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </div>
         </section>
 
-        <!-- ==================== 分頁 2：店家庫存管理 ==================== -->
+        <!-- ==================== 分頁 2：店家庫存 ==================== -->
         <section x-show="activeTab === 'inventory'" x-cloak class="space-y-4">
             <div class="bg-white/95 rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
                 <div class="flex flex-col sm:flex-row gap-3">
                     <div class="relative flex-1">
                         <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
-                        <input type="text" x-model="invSearch" placeholder="搜尋店家、店家代號、產品、產品代號、批號或備註..."
+                        <input type="text" x-model="invSearch" placeholder="搜尋店名、代號、品名、批號或備註..."
                                class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500 focus:outline-none text-sm">
                     </div>
-                    <select x-model="invCategoryFilter" class="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                        <option value="">所有產品種類</option>
-                        <template x-for="cat in categories" :key="cat">
-                            <option :value="cat" x-text="cat"></option>
-                        </template>
-                    </select>
                     <button @click="openInvModal()"
                             class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition shrink-0">
-                        <i class="fa-solid fa-plus mr-1.5"></i>新增庫存紀錄
+                        <i class="fa-solid fa-plus mr-1.5"></i>新增庫存
                     </button>
+                </div>
+
+                <!-- 種類快速篩選按鈕列 -->
+                <div class="flex gap-1.5 overflow-x-auto pb-1">
+                    <button @click="invCategoryFilter = ''"
+                            :class="invCategoryFilter === '' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                            class="px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition">全部種類</button>
+                    <template x-for="cat in categories" :key="cat">
+                        <button @click="invCategoryFilter = cat"
+                                :class="invCategoryFilter === cat ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                                class="px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition" x-text="cat"></button>
+                    </template>
                 </div>
             </div>
 
             <div x-show="filteredInventory.length === 0" class="bg-white/90 rounded-2xl border border-slate-200 p-10 text-center shadow-sm">
-                <p class="font-bold text-slate-700">找不到符合條件的庫存紀錄</p>
-                <p class="text-xs text-slate-500 mt-1">請調整搜尋條件或點擊「新增庫存紀錄」。</p>
+                <div class="w-14 h-14 mx-auto rounded-full bg-slate-100 text-slate-400 flex items-center justify-center text-2xl mb-3">
+                    <i class="fa-solid fa-boxes-stacked"></i>
+                </div>
+                <p class="font-bold text-slate-700">目前沒有符合的店家庫存紀錄</p>
+                <p class="text-xs text-slate-500 mt-1">點擊右上角「新增庫存」開始建立資料。</p>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 <template x-for="item in filteredInventory" :key="item.id">
-                    <div class="card-elevate rounded-2xl bg-white/95 border border-slate-200 shadow-sm p-4 flex flex-col justify-between">
+                    <div class="card-elevate rounded-2xl bg-white/95 border shadow-sm p-4 flex flex-col justify-between"
+                         :class="{
+                             'border-red-200': item._status === 'expired',
+                             'border-amber-200': item._status === 'warning',
+                             'border-slate-200': item._status === 'safe'
+                         }">
                         <div>
                             <div class="flex items-start justify-between gap-2 mb-2">
                                 <div>
                                     <span x-show="getStoreCode(item.storeName)" class="inline-block px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[10px] font-bold mr-1" x-text="getStoreCode(item.storeName)"></span>
                                     <span class="font-extrabold text-slate-800 text-sm" x-text="item.storeName"></span>
                                 </div>
-                                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0"
+                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0"
                                       :class="{
                                           'bg-red-100 text-red-700': item._status === 'expired',
                                           'bg-amber-100 text-amber-800': item._status === 'warning',
                                           'bg-emerald-100 text-emerald-700': item._status === 'safe'
-                                      }"
-                                      x-text="item._daysLeft < 0 ? '已過期' : (item._daysLeft === 0 ? '今天到期' : '剩 ' + item._daysLeft + ' 天')"></span>
+                                      }">
+                                    <span x-show="item._daysLeft < 0" x-text="'已過期 ' + Math.abs(item._daysLeft) + ' 天'"></span>
+                                    <span x-show="item._daysLeft === 0">今天到期</span>
+                                    <span x-show="item._daysLeft > 0" x-text="'剩餘 ' + item._daysLeft + ' 天'"></span>
+                                </span>
                             </div>
 
-                            <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                            <div class="flex items-center gap-1.5 flex-wrap mb-2">
                                 <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-semibold" x-text="item.category"></span>
                                 <span x-show="getProductCode(item.productName)" class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-mono text-[10px] font-bold" x-text="getProductCode(item.productName)"></span>
+                                <h3 class="font-bold text-slate-900 text-base w-full mt-0.5" x-text="item.productName"></h3>
                             </div>
-                            <h3 class="font-bold text-slate-900 text-base mb-2.5" x-text="item.productName"></h3>
 
-                            <div class="flex items-center justify-between text-xs bg-slate-50 rounded-xl px-3 py-2 border border-slate-100">
+                            <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 rounded-xl p-2.5 border border-slate-100">
                                 <div>
-                                    <span class="text-slate-400">效期：</span>
+                                    <span class="text-slate-400 block text-[10px]">效期 (到期日)</span>
                                     <span class="font-bold text-slate-700" x-text="item.expiryDate"></span>
                                 </div>
                                 <div>
-                                    <span class="text-slate-400">數量：</span>
-                                    <span class="font-extrabold text-emerald-700 text-sm" x-text="item.qty + ' ' + (item.unit || '罐')"></span>
+                                    <span class="text-slate-400 block text-[10px]">現有數量</span>
+                                    <span class="font-bold text-slate-700" x-text="item.qty + ' ' + (item.unit || '罐')"></span>
+                                </div>
+                                <div x-show="item.batchNo">
+                                    <span class="text-slate-400 block text-[10px]">批號</span>
+                                    <span class="font-mono font-semibold text-slate-600" x-text="item.batchNo"></span>
                                 </div>
                             </div>
-                            <p x-show="item.batchNo" class="text-[11px] text-slate-500 mt-2 font-mono">批號：<span x-text="item.batchNo"></span></p>
-                            <p x-show="item.note" class="mt-2 text-xs text-slate-600 bg-slate-50 border border-slate-100 rounded-lg px-2.5 py-1.5">
-                                <i class="fa-regular fa-note-sticky text-slate-400 mr-1"></i><span x-text="item.note"></span>
+
+                            <p x-show="item.note" class="mt-2.5 text-xs text-slate-600 bg-amber-50/60 border border-amber-100 rounded-lg px-2.5 py-1.5">
+                                <i class="fa-regular fa-note-sticky text-amber-500 mr-1"></i><span x-text="item.note"></span>
                             </p>
                         </div>
 
                         <div class="flex justify-end gap-2 mt-3 pt-2.5 border-t border-slate-100">
                             <button @click="openInvModal(item)" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
-                                <i class="fa-solid fa-pen mr-1"></i>修改
+                                <i class="fa-solid fa-pen mr-1"></i>編輯
                             </button>
                             <button @click="deleteInventory(item.id)" class="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold transition">
                                 <i class="fa-solid fa-trash mr-1"></i>刪除
@@ -528,25 +680,50 @@
 
         <!-- ==================== 分頁 5：店家管理 ==================== -->
         <section x-show="activeTab === 'stores'" x-cloak class="space-y-4">
-            <div class="bg-white/95 rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col sm:flex-row gap-3">
-                <div class="relative flex-1">
-                    <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
-                    <input type="text" x-model="storeSearch" placeholder="搜尋店名、代號、等級、簽約品項、負責人或地址..."
-                           class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500 focus:outline-none text-sm">
+            <div class="bg-white/95 rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <div class="relative flex-1">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <input type="text" x-model="storeSearch" placeholder="搜尋店名、代號、等級、簽約品項、餐飲型態或販售品項..."
+                               class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:ring-2 focus:ring-emerald-500 focus:outline-none text-sm">
+                    </div>
+                    <button @click="openStoreModal()"
+                            class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition shrink-0">
+                        <i class="fa-solid fa-plus mr-1.5"></i>新增店家
+                    </button>
                 </div>
-                <button @click="openStoreModal()"
-                        class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition shrink-0">
-                    <i class="fa-solid fa-plus mr-1.5"></i>新增店家
-                </button>
+
+                <!-- 通路類型篩選標籤 -->
+                <div class="flex gap-1.5 overflow-x-auto pb-0.5">
+                    <button @click="storeChannelFilter = ''"
+                            :class="storeChannelFilter === '' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                            class="px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 transition">
+                        全部店家 (<span x-text="stores.length"></span>)
+                    </button>
+                    <button @click="storeChannelFilter = '一般通路'"
+                            :class="storeChannelFilter === '一般通路' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+                            class="px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 transition">
+                        <i class="fa-solid fa-shop mr-1"></i>一般通路 (<span x-text="stores.filter(s => (s.channelType || '一般通路') === '一般通路').length"></span>)
+                    </button>
+                    <button @click="storeChannelFilter = '餐飲店家'"
+                            :class="storeChannelFilter === '餐飲店家' ? 'bg-orange-500 text-white shadow-sm' : 'bg-orange-50 text-orange-700 hover:bg-orange-100 border border-orange-200'"
+                            class="px-3.5 py-1.5 rounded-full text-xs font-bold shrink-0 transition">
+                        <i class="fa-solid fa-utensils mr-1"></i>餐飲店家 (<span x-text="stores.filter(s => s.channelType === '餐飲店家').length"></span>)
+                    </button>
+                </div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 <template x-for="store in filteredStores" :key="store.id">
-                    <div class="card-elevate rounded-2xl bg-white/95 border border-slate-200 shadow-sm p-4 flex flex-col justify-between">
+                    <div class="card-elevate rounded-2xl bg-white/95 border shadow-sm p-4 flex flex-col justify-between"
+                         :class="store.channelType === '餐飲店家' ? 'border-orange-200/80' : 'border-slate-200'">
                         <div>
                             <div class="flex items-start justify-between gap-2">
                                 <div>
                                     <div class="flex items-center gap-1.5 flex-wrap mb-1">
+                                        <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold"
+                                              :class="store.channelType === '餐飲店家' ? 'bg-orange-100 text-orange-700 border border-orange-200' : 'bg-sky-50 text-sky-700 border border-sky-200'"
+                                              x-text="store.channelType || '一般通路'"></span>
                                         <span x-show="store.code" class="inline-block px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-100 text-slate-600" x-text="store.code"></span>
                                         <span x-show="store.level" class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200" x-text="store.level"></span>
                                     </div>
@@ -559,12 +736,81 @@
                             <p class="text-xs text-slate-500 mt-1.5" x-show="store.address"><i class="fa-solid fa-location-dot mr-1.5 text-slate-400"></i><span x-text="store.address"></span></p>
                             <p class="text-xs text-slate-500 mt-1" x-show="store.phone"><i class="fa-solid fa-phone mr-1.5 text-slate-400"></i><span x-text="store.phone"></span></p>
 
+                            <!-- 餐飲店家專屬資訊摘要 -->
+                            <div x-show="store.channelType === '餐飲店家'" class="mt-2.5 pt-2 border-t border-orange-100 space-y-2">
+                                <div class="flex flex-wrap gap-2 text-xs" x-show="store.diningType || store.tables">
+                                    <span x-show="store.diningType" class="px-2 py-0.5 rounded-md bg-orange-50 text-orange-700 font-semibold border border-orange-100">
+                                        <i class="fa-solid fa-utensils mr-1 text-[10px]"></i><span x-text="store.diningType"></span>
+                                    </span>
+                                    <span x-show="store.tables" class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold">
+                                        <i class="fa-solid fa-chair mr-1 text-[10px] text-slate-500"></i><span x-text="store.tables + ' 桌'"></span>
+                                    </span>
+                                </div>
+                                <div x-show="store.ttlItems && store.ttlItems.length > 0" class="text-[11px] bg-emerald-50/70 border border-emerald-100 rounded-lg p-2">
+                                    <p class="font-bold text-emerald-700 mb-1">台酒販售品項：</p>
+                                    <div class="flex flex-wrap gap-1">
+                                        <template x-for="(it, idx) in (store.ttlItems || [])" :key="idx">
+                                            <span class="px-1.5 py-0.5 rounded bg-white border border-emerald-200 text-slate-700 font-medium">
+                                                <span x-text="it.name"></span>
+                                                <span x-show="it.costPrice !== '' && it.costPrice !== null && it.costPrice !== undefined" class="text-slate-500 ml-1" x-text="'進$' + it.costPrice"></span>
+                                                <span x-show="it.price !== '' && it.price !== null && it.price !== undefined" class="text-emerald-700 font-bold ml-1" x-text="'售$' + it.price"></span>
+                                            </span>
+                                        </template>
+                                    </div>
+                                </div>
+                                <div x-show="store.competitorItems && store.competitorItems.length > 0" class="text-[11px] bg-rose-50/60 border border-rose-100 rounded-lg p-2">
+                                    <p class="font-bold text-rose-700 mb-1">競品販售品項：</p>
+                                    <div class="flex flex-wrap gap-1">
+                                        <template x-for="(it, idx) in (store.competitorItems || [])" :key="idx">
+                                            <span class="px-1.5 py-0.5 rounded bg-white border border-rose-200 text-slate-700 font-medium">
+                                                <span x-text="it.name"></span>
+                                                <span x-show="it.costPrice !== '' && it.costPrice !== null && it.costPrice !== undefined" class="text-slate-500 ml-1" x-text="'進$' + it.costPrice"></span>
+                                                <span x-show="it.price !== '' && it.price !== null && it.price !== undefined" class="text-rose-600 font-bold ml-1" x-text="'售$' + it.price"></span>
+                                            </span>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+
                             <div x-show="store.contracts && store.contracts.length > 0" class="mt-2.5 pt-2 border-t border-slate-100">
                                 <p class="text-[10px] font-semibold text-slate-400 mb-1"><i class="fa-solid fa-file-signature mr-1 text-emerald-600"></i>簽約品項：</p>
                                 <div class="flex flex-wrap gap-1">
                                     <template x-for="c in (store.contracts || [])" :key="c">
                                         <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold" x-text="c"></span>
                                     </template>
+                                </div>
+                            </div>
+
+                            <!-- 訂貨資料摘要 (啤酒 / 香菸) - 僅一般通路顯示 -->
+                            <div x-show="(store.channelType || '一般通路') !== '餐飲店家' && hasOrderData(store)" class="mt-2.5 pt-2 border-t border-slate-100 space-y-1.5">
+                                <p class="text-[10px] font-semibold text-slate-400"><i class="fa-solid fa-chart-line mr-1 text-sky-600"></i>訂貨資料：</p>
+                                <!-- 啤酒摘要 -->
+                                <div x-show="store.beerTotalPurchase !== '' && store.beerTotalPurchase !== null && store.beerTotalPurchase !== undefined || (store.beerDiscountedPurchase !== '' && store.beerDiscountedPurchase !== null && store.beerDiscountedPurchase !== undefined)"
+                                     class="text-[11px] bg-amber-50/70 border border-amber-200/80 rounded-lg px-2.5 py-1.5 space-y-0.5">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="font-bold text-amber-800"><i class="fa-solid fa-beer-mug-empty mr-1"></i>啤酒</span>
+                                        <span class="font-bold text-amber-700" x-text="'下一檻還差 $' + formatCurrency(getBeerNextTierDiff(store.beerDiscountedPurchase))"></span>
+                                    </div>
+                                    <div class="flex items-center justify-between text-[10px] text-slate-600">
+                                        <span x-text="'總購貨額：$' + formatCurrency(store.beerTotalPurchase)"></span>
+                                        <span x-text="'扣折扣額：$' + formatCurrency(store.beerDiscountedPurchase)"></span>
+                                    </div>
+                                </div>
+                                <!-- 香菸摘要 -->
+                                <div x-show="(store.cigTarget !== '' && store.cigTarget !== null && store.cigTarget !== undefined) || (store.cigPurchased !== '' && store.cigPurchased !== null && store.cigPurchased !== undefined) || store.cigHighPriceThreshold"
+                                     class="text-[11px] bg-sky-50/70 border border-sky-200/80 rounded-lg px-2.5 py-1.5 space-y-0.5">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="font-bold text-sky-800"><i class="fa-solid fa-smoking mr-1"></i>香菸</span>
+                                        <span class="px-1.5 py-0.5 rounded text-[10px] font-bold"
+                                              :class="store.cigHighPriceThreshold === '是' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'"
+                                              x-text="'高價菸：' + (store.cigHighPriceThreshold || '否')"></span>
+                                    </div>
+                                    <div class="flex items-center justify-between text-[10px] text-slate-600">
+                                        <span x-text="'目標 ' + (store.cigTarget || 0) + ' 條 / 已購 ' + (store.cigPurchased || 0) + ' 條'"></span>
+                                        <span class="font-bold"
+                                              :class="getCigDiff(store.cigTarget, store.cigPurchased) > 0 ? 'text-rose-600' : 'text-emerald-700'"
+                                              x-text="getCigDiff(store.cigTarget, store.cigPurchased) > 0 ? '尚差 ' + getCigDiff(store.cigTarget, store.cigPurchased) + ' 條' : '已達標'"></span>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -589,11 +835,11 @@
             <button @click="activeTab = 'alerts'" :class="activeTab === 'alerts' ? 'text-emerald-700' : 'text-slate-400'"
                     class="flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold">
                 <span class="relative text-lg">
-                    <i class="fa-solid fa-bell"></i>
+                    <i class="fa-solid fa-gauge-high"></i>
                     <span x-show="expiredCount > 0" class="absolute -top-0.5 -right-1.5 w-2 h-2 rounded-full bg-red-500"></span>
-                    <span x-show="expiredCount === 0 && warningCount > 0" class="absolute -top-0.5 -right-1.5 w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span x-show="expiredCount === 0 && (warningCount > 0 || beerNearTierStores.length > 0)" class="absolute -top-0.5 -right-1.5 w-2 h-2 rounded-full bg-amber-400"></span>
                 </span>
-                <span>警示</span>
+                <span>戰情室</span>
             </button>
             <button @click="activeTab = 'inventory'" :class="activeTab === 'inventory' ? 'text-emerald-700' : 'text-slate-400'"
                     class="flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold">
@@ -831,6 +1077,21 @@
                 <button @click="showStoreModal = false" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
             <form @submit.prevent="saveStore()" class="p-5 space-y-3.5">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">通路類型 *</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" @click="storeForm.channelType = '一般通路'"
+                                :class="storeForm.channelType === '一般通路' ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'"
+                                class="py-2 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-shop"></i>一般通路
+                        </button>
+                        <button type="button" @click="storeForm.channelType = '餐飲店家'"
+                                :class="storeForm.channelType === '餐飲店家' ? 'bg-orange-500 text-white border-orange-500 shadow-sm' : 'bg-orange-50/50 text-orange-700 border-orange-200 hover:bg-orange-50'"
+                                class="py-2 rounded-xl text-xs font-bold border transition flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-utensils"></i>餐飲店家
+                        </button>
+                    </div>
+                </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-xs font-semibold text-slate-600 mb-1">店家代號</label>
@@ -871,6 +1132,81 @@
                     <input type="text" x-model="storeForm.address" placeholder="輸入店家地址"
                            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
                 </div>
+
+                <!-- 餐飲店家專屬欄位 (只有選擇餐飲店家時才展開) -->
+                <div x-show="storeForm.channelType === '餐飲店家'" x-transition class="space-y-3 p-3.5 rounded-2xl bg-orange-50/70 border border-orange-200">
+                    <div class="flex items-center gap-1.5 text-xs font-extrabold text-orange-700">
+                        <i class="fa-solid fa-utensils"></i>餐飲店家專屬資訊
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">餐飲型態</label>
+                            <input type="text" list="diningTypeOptions" x-model="storeForm.diningType" placeholder="熱炒、居酒屋..."
+                                   class="w-full px-3 py-2 rounded-xl border border-orange-200 bg-white text-sm focus:ring-2 focus:ring-orange-400 focus:outline-none">
+                            <datalist id="diningTypeOptions">
+                                <option value="熱炒"></option>
+                                <option value="居酒屋"></option>
+                                <option value="餐廳"></option>
+                                <option value="火鍋/燒烤"></option>
+                                <option value="酒吧/餐酒館"></option>
+                                <option value="小吃/快炒"></option>
+                            </datalist>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">桌數</label>
+                            <input type="number" min="0" x-model="storeForm.tables" placeholder="例如：12"
+                                   class="w-full px-3 py-2 rounded-xl border border-orange-200 bg-white text-sm focus:ring-2 focus:ring-orange-400 focus:outline-none">
+                        </div>
+                    </div>
+
+                    <!-- 台酒商品與價錢 -->
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-semibold text-emerald-800">台酒商品與價錢（進價 / 售價）</label>
+                            <button type="button" @click="storeForm.ttlItems.push({ name: '', costPrice: '', price: '' })" class="text-[11px] font-bold text-emerald-700 hover:text-emerald-800">
+                                <i class="fa-solid fa-plus mr-1"></i>新增一筆
+                            </button>
+                        </div>
+                        <datalist id="ttlStoreProductList">
+                            <template x-for="p in products" :key="p.id">
+                                <option :value="p.name"></option>
+                            </template>
+                        </datalist>
+                        <template x-for="(item, idx) in storeForm.ttlItems" :key="idx">
+                            <div class="flex gap-1.5 items-center">
+                                <input type="text" list="ttlStoreProductList" x-model="item.name" placeholder="台酒商品名稱"
+                                       class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-emerald-200 bg-white text-xs focus:ring-2 focus:ring-emerald-400 focus:outline-none">
+                                <input type="number" min="0" x-model="item.costPrice" placeholder="進價"
+                                       class="w-16 px-2 py-1.5 rounded-lg border border-emerald-200 bg-white text-xs focus:ring-2 focus:ring-emerald-400 focus:outline-none">
+                                <input type="number" min="0" x-model="item.price" placeholder="售價"
+                                       class="w-16 px-2 py-1.5 rounded-lg border border-emerald-200 bg-white text-xs focus:ring-2 focus:ring-emerald-400 focus:outline-none">
+                                <button type="button" @click="storeForm.ttlItems.splice(idx, 1)" x-show="storeForm.ttlItems.length > 1" class="text-red-500 px-1 shrink-0"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+                        </template>
+                    </div>
+
+                    <!-- 競品商品與價錢 -->
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-semibold text-rose-800">競品商品與價錢（進價 / 售價）</label>
+                            <button type="button" @click="storeForm.competitorItems.push({ name: '', costPrice: '', price: '' })" class="text-[11px] font-bold text-rose-700 hover:text-rose-800">
+                                <i class="fa-solid fa-plus mr-1"></i>新增一筆
+                            </button>
+                        </div>
+                        <template x-for="(item, idx) in storeForm.competitorItems" :key="idx">
+                            <div class="flex gap-1.5 items-center">
+                                <input type="text" x-model="item.name" placeholder="競品商品名稱"
+                                       class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-xs focus:ring-2 focus:ring-rose-400 focus:outline-none">
+                                <input type="number" min="0" x-model="item.costPrice" placeholder="進價"
+                                       class="w-16 px-2 py-1.5 rounded-lg border border-rose-200 bg-white text-xs focus:ring-2 focus:ring-rose-400 focus:outline-none">
+                                <input type="number" min="0" x-model="item.price" placeholder="售價"
+                                       class="w-16 px-2 py-1.5 rounded-lg border border-rose-200 bg-white text-xs focus:ring-2 focus:ring-rose-400 focus:outline-none">
+                                <button type="button" @click="storeForm.competitorItems.splice(idx, 1)" x-show="storeForm.competitorItems.length > 1" class="text-red-500 px-1 shrink-0"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 mb-1.5">簽約品項（可複選）</label>
                     <div class="flex flex-wrap gap-1.5 mb-2">
@@ -894,6 +1230,68 @@
                         </template>
                     </div>
                 </div>
+
+                <!-- 訂貨資料（啤酒 / 香菸）- 僅一般通路顯示 -->
+                <div x-show="storeForm.channelType !== '餐飲店家'" x-transition class="space-y-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                    <div class="flex items-center gap-1.5 text-xs font-extrabold text-slate-700">
+                        <i class="fa-solid fa-chart-line text-sky-600"></i>訂貨資料（催購目標追蹤）
+                    </div>
+
+                    <!-- 啤酒訂貨 -->
+                    <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 space-y-2">
+                        <div class="text-xs font-bold text-amber-800"><i class="fa-solid fa-beer-mug-empty mr-1"></i>啤酒（每 3 萬元一檻）</div>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">總購貨額 (元)</label>
+                                <input type="number" min="0" x-model="storeForm.beerTotalPurchase" placeholder="0"
+                                       class="w-full px-3 py-1.5 rounded-lg border border-amber-200 bg-white text-sm focus:ring-2 focus:ring-amber-400 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">扣折扣額 (元)</label>
+                                <input type="number" min="0" x-model="storeForm.beerDiscountedPurchase" placeholder="0"
+                                       class="w-full px-3 py-1.5 rounded-lg border border-amber-200 bg-white text-sm focus:ring-2 focus:ring-amber-400 focus:outline-none">
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between text-xs bg-white/80 border border-amber-200/70 rounded-lg px-3 py-1.5">
+                            <span class="text-slate-600 font-medium">下一檻購貨額（距 3 萬倍數）：</span>
+                            <span class="font-extrabold text-amber-700" x-text="'還差 $' + formatCurrency(getBeerNextTierDiff(storeForm.beerDiscountedPurchase))"></span>
+                        </div>
+                    </div>
+
+                    <!-- 香菸訂貨 -->
+                    <div class="p-3 rounded-xl bg-sky-50/70 border border-sky-200/80 space-y-2">
+                        <div class="text-xs font-bold text-sky-800"><i class="fa-solid fa-smoking mr-1"></i>香菸</div>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">目標條數</label>
+                                <input type="number" min="0" x-model="storeForm.cigTarget" placeholder="0"
+                                       class="w-full px-3 py-1.5 rounded-lg border border-sky-200 bg-white text-sm focus:ring-2 focus:ring-sky-400 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-600 mb-1">購貨條數</label>
+                                <input type="number" min="0" x-model="storeForm.cigPurchased" placeholder="0"
+                                       class="w-full px-3 py-1.5 rounded-lg border border-sky-200 bg-white text-sm focus:ring-2 focus:ring-sky-400 focus:outline-none">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2.5 items-center">
+                            <div class="text-xs bg-white/80 border border-sky-200/70 rounded-lg px-3 py-1.5 flex items-center justify-between">
+                                <span class="text-slate-600 font-medium">尚差：</span>
+                                <span class="font-extrabold"
+                                      :class="getCigDiff(storeForm.cigTarget, storeForm.cigPurchased) > 0 ? 'text-rose-600' : 'text-emerald-700'"
+                                      x-text="getCigDiff(storeForm.cigTarget, storeForm.cigPurchased) > 0 ? getCigDiff(storeForm.cigTarget, storeForm.cigPurchased) + ' 條' : '已達標'"></span>
+                            </div>
+                            <div>
+                                <label class="sr-only">高價菸門檻</label>
+                                <select x-model="storeForm.cigHighPriceThreshold"
+                                        class="w-full px-2.5 py-1.5 rounded-lg border border-sky-200 bg-white text-xs font-bold focus:ring-2 focus:ring-sky-400 focus:outline-none">
+                                    <option value="否">高價菸門檻：否</option>
+                                    <option value="是">高價菸門檻：是</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="flex justify-end gap-2 pt-2">
                     <button type="button" @click="showStoreModal = false" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">取消</button>
                     <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm">儲存</button>
@@ -927,26 +1325,31 @@
                                class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
                     </div>
                 </div>
+
+                <!-- 活動品項（動態多組） -->
                 <div class="space-y-2">
                     <div class="flex items-center justify-between">
-                        <label class="text-xs font-semibold text-slate-600">活動品項</label>
+                        <label class="text-xs font-semibold text-slate-600">活動品項 *</label>
                         <button type="button" @click="promoForm.itemsList.push('')" class="text-xs font-bold text-emerald-600 hover:text-emerald-700">
                             <i class="fa-solid fa-plus mr-1"></i>新增一組
                         </button>
                     </div>
-                    <datalist id="promoProductOptionsList">
+                    <datalist id="promoProductList">
                         <template x-for="p in products" :key="p.id">
-                            <option :value="p.name" x-text="(p.code ? '[' + p.code + '] ' : '') + p.name"></option>
+                            <option :value="p.name"></option>
                         </template>
                     </datalist>
-                    <template x-for="(itemName, idx) in promoForm.itemsList" :key="idx">
+                    <template x-for="(item, idx) in promoForm.itemsList" :key="idx">
                         <div class="flex gap-2 items-center">
-                            <input type="text" list="promoProductOptionsList" x-model="promoForm.itemsList[idx]" placeholder="選擇或輸入活動品項..."
-                                   class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-                            <button type="button" @click="promoForm.itemsList.splice(idx, 1)" x-show="promoForm.itemsList.length > 1" class="text-red-500 px-1.5"><i class="fa-solid fa-xmark"></i></button>
+                            <input type="text" list="promoProductList" x-model="promoForm.itemsList[idx]" placeholder="輸入或選擇活動品項"
+                                   class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            <button type="button" @click="promoForm.itemsList.splice(idx, 1)" x-show="promoForm.itemsList.length > 1"
+                                    class="text-red-500 hover:text-red-700 px-1.5"><i class="fa-solid fa-xmark"></i></button>
                         </div>
                     </template>
                 </div>
+
+                <!-- 促案門檻與優惠（動態多組） -->
                 <div class="space-y-2">
                     <div class="flex items-center justify-between">
                         <label class="text-xs font-semibold text-slate-600">促案門檻與優惠</label>
@@ -956,17 +1359,22 @@
                     </div>
                     <template x-for="(tier, idx) in promoForm.tiers" :key="idx">
                         <div class="flex gap-2 items-center">
-                            <input type="text" x-model="tier.condition" placeholder="如：2箱" class="w-2/5 px-3 py-2 rounded-xl border border-slate-200 text-xs">
-                            <input type="text" x-model="tier.reward" placeholder="如：折扣1.2%" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs">
-                            <button type="button" @click="promoForm.tiers.splice(idx, 1)" x-show="promoForm.tiers.length > 1" class="text-red-500 px-1.5"><i class="fa-solid fa-xmark"></i></button>
+                            <input type="text" x-model="tier.condition" placeholder="如：2箱"
+                                   class="w-1/3 px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            <input type="text" x-model="tier.reward" placeholder="如：折扣 1.2%"
+                                   class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                            <button type="button" @click="promoForm.tiers.splice(idx, 1)" x-show="promoForm.tiers.length > 1"
+                                    class="text-red-500 hover:text-red-700 px-1.5"><i class="fa-solid fa-xmark"></i></button>
                         </div>
                     </template>
                 </div>
+
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 mb-1">備註</label>
-                    <textarea x-model="promoForm.note" rows="2" placeholder="搭贈說明或限制..."
+                    <textarea x-model="promoForm.note" rows="2" placeholder="補充說明..."
                               class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"></textarea>
                 </div>
+
                 <div class="flex justify-end gap-2 pt-2">
                     <button type="button" @click="showPromoModal = false" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">取消</button>
                     <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm">儲存</button>
@@ -1157,6 +1565,8 @@
 
             return {
                 activeTab: 'alerts',
+                warRoomView: 'expiry', // expiry | orders
+                beerAlertThreshold: 10000,
                 syncId: localStorage.getItem('ttl_sync_id') || 'ttl-default-office',
                 syncIdInput: '',
                 syncStatus: 'connecting',
@@ -1179,6 +1589,7 @@
                 promoSearch: '',
                 promoStatusFilter: '',
                 storeSearch: '',
+                storeChannelFilter: '',
 
                 // Modal 開關
                 showInvModal: false,
@@ -1192,8 +1603,16 @@
                 // 表單物件
                 invForm: { id: null, storeName: '', category: '', productName: '', batchNo: '', expiryDate: '', qty: 1, unit: '罐', note: '' },
                 prodForm: { id: null, code: '', name: '', category: '啤酒', spec: '', wholesale: 0, retail: 0, exchangeDays: '' },
-                storeForm: { id: null, code: '', name: '', level: '', contracts: [], owner: '', phone: '', address: '' },
-                contractOptions: ['S級菸架', 'A級菸架', '烈酒架', '落地陳列', '冰箱黃金', '端架陳列'],
+                storeForm: {
+                    id: null, channelType: '一般通路', code: '', name: '', level: '', contracts: [],
+                    owner: '', phone: '', address: '',
+                    diningType: '', tables: '',
+                    ttlItems: [{ name: '', costPrice: '', price: '' }],
+                    competitorItems: [{ name: '', costPrice: '', price: '' }],
+                    beerTotalPurchase: '', beerDiscountedPurchase: '',
+                    cigTarget: '', cigPurchased: '', cigHighPriceThreshold: '否'
+                },
+                contractOptions: ['S級菸架', 'A級菸架', '烈酒架', '落地陳列', '冰箱黃金', '端架陳列', '綁量'],
                 customContractInput: '',
                 promoForm: { id: null, title: '', startDate: '', endDate: '', items: '', itemsList: [''], tiers: [{ condition: '', reward: '' }], note: '' },
                 newCategoryName: '',
@@ -1366,6 +1785,33 @@
                     return this.inventory.filter(i => i.storeName === storeName).length;
                 },
 
+                formatCurrency(val) {
+                    const num = Number(val) || 0;
+                    return num.toLocaleString('zh-TW');
+                },
+
+                getBeerNextTierDiff(discountedAmount) {
+                    const amount = Math.max(0, Number(discountedAmount) || 0);
+                    const tier = 30000;
+                    const remainder = amount % tier;
+                    return tier - remainder;
+                },
+
+                getCigDiff(target, purchased) {
+                    const t = Number(target) || 0;
+                    const p = Number(purchased) || 0;
+                    return Math.max(0, t - p);
+                },
+
+                hasOrderData(store) {
+                    if (!store) return false;
+                    return (store.beerTotalPurchase !== '' && store.beerTotalPurchase !== null && store.beerTotalPurchase !== undefined)
+                        || (store.beerDiscountedPurchase !== '' && store.beerDiscountedPurchase !== null && store.beerDiscountedPurchase !== undefined)
+                        || (store.cigTarget !== '' && store.cigTarget !== null && store.cigTarget !== undefined)
+                        || (store.cigPurchased !== '' && store.cigPurchased !== null && store.cigPurchased !== undefined)
+                        || store.cigHighPriceThreshold === '是';
+                },
+
                 // 計算屬性
                 get enrichedInventory() {
                     return this.inventory.map(item => {
@@ -1381,6 +1827,25 @@
                 get expiredCount() { return this.enrichedInventory.filter(i => i._status === 'expired').length; },
                 get warningCount() { return this.enrichedInventory.filter(i => i._status === 'warning').length; },
                 get safeCount() { return this.enrichedInventory.filter(i => i._status === 'safe').length; },
+
+                get beerNearTierStores() {
+                    const threshold = Number(this.beerAlertThreshold) || 10000;
+                    return this.stores.filter(s => {
+                        const discounted = Number(s.beerDiscountedPurchase) || 0;
+                        if (discounted <= 0) return false;
+                        return this.getBeerNextTierDiff(discounted) <= threshold;
+                    }).sort((a, b) => this.getBeerNextTierDiff(a.beerDiscountedPurchase) - this.getBeerNextTierDiff(b.beerDiscountedPurchase));
+                },
+
+                get cigPendingStores() {
+                    return this.stores.filter(s => {
+                        const hasTarget = (s.cigTarget !== '' && s.cigTarget !== null && s.cigTarget !== undefined && Number(s.cigTarget) > 0);
+                        const diff = this.getCigDiff(s.cigTarget, s.cigPurchased);
+                        const hasCigData = hasTarget || (s.cigPurchased !== '' && s.cigPurchased !== null && s.cigPurchased !== undefined && Number(s.cigPurchased) > 0);
+                        if (!hasCigData) return false;
+                        return diff > 0 || s.cigHighPriceThreshold !== '是';
+                    }).sort((a, b) => this.getCigDiff(a.cigTarget, a.cigPurchased) - this.getCigDiff(b.cigTarget, b.cigPurchased));
+                },
 
                 toggleAlertFilter(target) {
                     this.alertFilter = (this.alertFilter === target) ? 'action' : target;
@@ -1422,9 +1887,13 @@
                 get filteredStores() {
                     const q = (this.storeSearch || '').trim().toLowerCase();
                     return this.stores.filter(s => {
+                        const channel = s.channelType || '一般通路';
+                        if (this.storeChannelFilter && channel !== this.storeChannelFilter) return false;
                         if (!q) return true;
                         const contractText = (s.contracts || []).join(' ');
-                        return [s.name, s.code, s.level, contractText, s.owner, s.address, s.phone]
+                        const ttlText = (s.ttlItems || []).map(i => i.name || '').join(' ');
+                        const compText = (s.competitorItems || []).map(i => i.name || '').join(' ');
+                        return [s.name, s.code, s.level, contractText, s.owner, s.address, s.phone, s.diningType, ttlText, compText]
                             .some(v => (v || '').toLowerCase().includes(q));
                     });
                 },
@@ -1576,23 +2045,64 @@
                     this.customContractInput = '';
                     if (store) {
                         this.storeForm = {
+                            channelType: '一般通路',
                             owner: '',
                             level: '',
+                            diningType: '',
+                            tables: '',
+                            beerTotalPurchase: '',
+                            beerDiscountedPurchase: '',
+                            cigTarget: '',
+                            cigPurchased: '',
+                            cigHighPriceThreshold: '否',
                             ...store,
-                            contracts: Array.isArray(store.contracts) ? [...store.contracts] : []
+                            contracts: Array.isArray(store.contracts) ? [...store.contracts] : [],
+                            ttlItems: Array.isArray(store.ttlItems) && store.ttlItems.length
+                                ? store.ttlItems.map(i => ({ costPrice: '', price: '', ...i }))
+                                : [{ name: '', costPrice: '', price: '' }],
+                            competitorItems: Array.isArray(store.competitorItems) && store.competitorItems.length
+                                ? store.competitorItems.map(i => ({ costPrice: '', price: '', ...i }))
+                                : [{ name: '', costPrice: '', price: '' }]
                         };
                     } else {
-                        this.storeForm = { id: null, code: '', name: '', level: '', contracts: [], owner: '', phone: '', address: '' };
+                        this.storeForm = {
+                            id: null,
+                            channelType: this.storeChannelFilter || '一般通路',
+                            code: '', name: '', level: '', contracts: [],
+                            owner: '', phone: '', address: '',
+                            diningType: '', tables: '',
+                            ttlItems: [{ name: '', costPrice: '', price: '' }],
+                            competitorItems: [{ name: '', costPrice: '', price: '' }],
+                            beerTotalPurchase: '',
+                            beerDiscountedPurchase: '',
+                            cigTarget: '',
+                            cigPurchased: '',
+                            cigHighPriceThreshold: '否'
+                        };
                     }
                     this.showStoreModal = true;
                 },
                 saveStore() {
                     const f = this.storeForm;
+                    const cleanTtl = f.channelType === '餐飲店家'
+                        ? (f.ttlItems || []).filter(i => (i.name || '').trim() || (i.costPrice !== '' && i.costPrice !== null) || (i.price !== '' && i.price !== null))
+                        : [];
+                    const cleanComp = f.channelType === '餐飲店家'
+                        ? (f.competitorItems || []).filter(i => (i.name || '').trim() || (i.costPrice !== '' && i.costPrice !== null) || (i.price !== '' && i.price !== null))
+                        : [];
+                    const record = {
+                        ...f,
+                        contracts: [...f.contracts],
+                        diningType: f.channelType === '餐飲店家' ? f.diningType : '',
+                        tables: f.channelType === '餐飲店家' ? f.tables : '',
+                        ttlItems: cleanTtl,
+                        competitorItems: cleanComp
+                    };
                     if (f.id) {
                         const idx = this.stores.findIndex(s => s.id === f.id);
-                        if (idx !== -1) this.stores[idx] = { ...f, contracts: [...f.contracts] };
+                        if (idx !== -1) this.stores[idx] = record;
                     } else {
-                        this.stores.push({ ...f, id: 's_' + Date.now(), contracts: [...f.contracts] });
+                        this.stores.push({ ...record, id: 's_' + Date.now() });
                     }
                     this.showStoreModal = false;
                     this.persistData(f.id ? '已更新店家資料' : '已新增店家');
